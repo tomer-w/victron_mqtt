@@ -254,6 +254,18 @@ class Metric:
         """Effective update interval for this metric, resolved once from the hub setting."""
         return self._update_interval_seconds
 
+    @update_interval_seconds.setter
+    def update_interval_seconds(self, value: int | None) -> None:
+        """Override the update interval for this metric only.
+
+        Lets a consumer give selected metrics a shorter (or longer) interval than the hub-wide
+        setting, e.g. a fast lane for a few power values. None disables throttling, 0 notifies
+        on every received message.
+        """
+        if value is not None and value < 0:
+            raise ValueError("update_interval_seconds must be None or >= 0")
+        self._update_interval_seconds = value
+
     @property
     def on_update(self) -> CallbackOnUpdate | None:
         """Returns the on_update callback."""

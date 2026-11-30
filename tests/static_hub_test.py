@@ -688,6 +688,56 @@ async def test_same_message_events_five(mock_time: MagicMock) -> None:
 
 @pytest.mark.asyncio
 @patch("victron_mqtt.metric.time.monotonic")
+async def test_update_interval_override_per_metric(mock_time: MagicMock) -> None:
+    """Test that a per-metric interval override takes effect without changing other metrics."""
+
+    mock_time.return_value = 0.0
+    hub: Hub = await create_mocked_hub(update_frequency_seconds=30)
+
+    mock_time.return_value = 10
+    await inject_message(hub, "N/123/grid/30/Ac/L1/Power", '{"value": 1}', mock_time)
+    await inject_message(hub, "N/123/grid/30/Ac/L2/Power", '{"value": 1}', mock_time)
+    await finalize_injection(hub, False, mock_time)
+
+    device = hub.devices["grid_30"]
+    fast = device.get_metric("grid_power_l1")
+    slow = device.get_metric("grid_power_l2")
+    assert fast is not None
+    assert slow is not None
+    assert fast.update_interval_seconds == 30
+    fast.update_interval_seconds = 1
+    assert fast.update_interval_seconds == 1
+    assert slow.update_interval_seconds == 30, "Other metrics keep the hub-wide interval"
+    fast.on_update = MagicMock()
+    slow.on_update = MagicMock()
+
+    # First notification after registering the callback
+    mock_time.return_value = 11
+    await inject_message(hub, "N/123/grid/30/Ac/L1/Power", '{"value": 2}', mock_time)
+    await inject_message(hub, "N/123/grid/30/Ac/L2/Power", '{"value": 2}', mock_time)
+    fast_calls = fast.on_update.call_count
+    slow_calls = slow.on_update.call_count
+
+    # Within one second: the fast metric is throttled as well
+    mock_time.return_value = 11.5
+    await inject_message(hub, "N/123/grid/30/Ac/L1/Power", '{"value": 3}', mock_time)
+    assert fast.on_update.call_count == fast_calls
+
+    # After one second the fast metric notifies, the slow one still waits for 30 seconds
+    mock_time.return_value = 12.5
+    await inject_message(hub, "N/123/grid/30/Ac/L1/Power", '{"value": 4}', mock_time)
+    await inject_message(hub, "N/123/grid/30/Ac/L2/Power", '{"value": 4}', mock_time)
+    assert fast.on_update.call_count == fast_calls + 1
+    assert slow.on_update.call_count == slow_calls
+
+    with pytest.raises(ValueError, match="must be None or >= 0"):
+        fast.update_interval_seconds = -1
+
+    await hub_disconnect(hub, mock_time)
+
+
+@pytest.mark.asyncio
+@patch("victron_mqtt.metric.time.monotonic")
 async def test_same_message_events_auto(mock_time: MagicMock) -> None:
     """Test per-metric-type update intervals when update_frequency_seconds is "auto"."""
 
