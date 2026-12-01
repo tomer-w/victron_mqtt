@@ -31,3 +31,11 @@ def test_ess_user_mode_with_disabled_batterylife() -> None:
     assert _mode(0, ESSModeHub4.EXTERNAL_CONTROL) == ESSUserMode.EXTERNAL_CONTROL
     assert _mode(0, ESSModeHub4.PHASE_COMPENSATION_ENABLED) is None
     assert _mode(5, ESSModeHub4.PHASE_COMPENSATION_ENABLED) == ESSUserMode.OPTIMIZED_BATTERY_LIFE
+
+
+def test_ess_user_mode_external_control_without_batterylife_value() -> None:
+    deps = {
+        "a": _Metric("system_ess_batterylife_state_full", None),
+        "b": _Metric("system_ess_mode", ESSModeHub4.EXTERNAL_CONTROL),
+    }
+    assert ess_user_mode(deps, None)[0] == ESSUserMode.EXTERNAL_CONTROL  # type: ignore[arg-type]

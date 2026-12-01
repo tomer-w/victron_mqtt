@@ -246,12 +246,12 @@ def ess_user_mode(
         elif metric.generic_short_id == "system_ess_mode":
             hub4_metric = metric
 
-    if state_metric is None or state_metric.value is None:
-        return None, None
-
-    # External control is determined by Hub4Mode = 3
+    # External control is determined by Hub4Mode = 3, independent of BatteryLife/State
     if hub4_metric is not None and hub4_metric.value == ESSModeHub4.EXTERNAL_CONTROL:
         return ESSUserMode.EXTERNAL_CONTROL, None
+
+    if state_metric is None or state_metric.value is None:
+        return None, None
 
     state_value = state_metric.value
     assert isinstance(state_value, ESSState | str | float | int)
