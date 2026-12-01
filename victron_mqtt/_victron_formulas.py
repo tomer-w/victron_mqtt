@@ -257,6 +257,9 @@ def ess_user_mode(
     assert isinstance(state_value, ESSState | str | float | int)
     code = int(state_value.code) if isinstance(state_value, ESSState) else int(state_value)
 
+    if code == 0:
+        # 0 = BatteryLife disabled; only meaningful together with Hub4Mode 3 (handled above)
+        return None, None
     if code == 9:
         return ESSUserMode.KEEP_BATTERIES_CHARGED, None
     if code >= 10:
