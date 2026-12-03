@@ -50,8 +50,8 @@ from ._victron_enums import (
     TemperatureStatus,
     TemperatureType,
     VebusACInputType,
-    VeBusChargeState,
-    VeBusError,
+    VebusChargeState,
+    VebusError,
     VrmPortalMode,
 )
 from .constants import MetricKind, MetricNature, MetricType, RangeType, ValueType
@@ -5562,7 +5562,7 @@ topics: list[TopicDescriptor] = [
         name="Charge state",
         description="Current charge stage of the VE.Bus charger.",
         value_type=ValueType.ENUM,
-        enum=VeBusChargeState,
+        enum=VebusChargeState,
     ),
     TopicDescriptor(
         topic="N/{installation_id}/vebus/{device_id}/VebusError",
@@ -5571,7 +5571,7 @@ topics: list[TopicDescriptor] = [
         name="VE.Bus error",
         description="Current VE.Bus system error reported by the inverter/charger.",
         value_type=ValueType.ENUM,
-        enum=VeBusError,
+        enum=VebusError,
         metric_type=MetricType.PROBLEM,
     ),
     # All service topics comes last

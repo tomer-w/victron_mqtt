@@ -17254,7 +17254,7 @@
       "metric_nature": "MetricNature.NONE",
       "value_type": "ValueType.ENUM",
       "precision": null,
-      "enum": "VeBusChargeState",
+      "enum": "VebusChargeState",
       "min_max_range": "RangeType.STATIC",
       "min": null,
       "max": null,
@@ -17283,7 +17283,7 @@
       "metric_nature": "MetricNature.NONE",
       "value_type": "ValueType.ENUM",
       "precision": null,
-      "enum": "VeBusError",
+      "enum": "VebusError",
       "min_max_range": "RangeType.STATIC",
       "min": null,
       "max": null,
@@ -19918,7 +19918,24 @@
       ]
     },
     {
-      "name": "VeBusChargeState",
+      "name": "VebusACInputType",
+      "EnumValues": [
+        {
+          "id": "strong",
+          "name": "Strong",
+          "value": 0,
+          "description": "The AC input is treated as a strong (stable) supply."
+        },
+        {
+          "id": "weak",
+          "name": "Weak",
+          "value": 1,
+          "description": "The AC input is treated as a weak supply, such as a small generator."
+        }
+      ]
+    },
+    {
+      "name": "VebusChargeState",
       "EnumValues": [
         {
           "id": "initialising",
@@ -19983,7 +20000,7 @@
       ]
     },
     {
-      "name": "VeBusError",
+      "name": "VebusError",
       "EnumValues": [
         {
           "id": "no_error",
@@ -20104,23 +20121,6 @@
           "name": "Internal error",
           "value": 26,
           "description": "An internal error occurred in the VE.Bus device."
-        }
-      ]
-    },
-    {
-      "name": "VebusACInputType",
-      "EnumValues": [
-        {
-          "id": "strong",
-          "name": "Strong",
-          "value": 0,
-          "description": "The AC input is treated as a strong (stable) supply."
-        },
-        {
-          "id": "weak",
-          "name": "Weak",
-          "value": 1,
-          "description": "The AC input is treated as a weak supply, such as a small generator."
         }
       ]
     },

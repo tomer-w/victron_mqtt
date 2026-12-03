@@ -1857,7 +1857,7 @@ class SwitchableOutputType(VictronEnum):
     )
 
 
-class VeBusChargeState(VictronEnum):
+class VebusChargeState(VictronEnum):
     """VE.Bus Charge State Enum"""
 
     INITIALISING = (0, "initialising", "Initialising", "The charger is initialising.")
@@ -1887,7 +1887,7 @@ class VeBusChargeState(VictronEnum):
     UNKNOWN = (9, "unknown", "Unknown", "The charger reports an unknown charge state.")
 
 
-class VeBusError(VictronEnum):
+class VebusError(VictronEnum):
     """VE.Bus Error Enum"""
 
     NO_ERROR = (0, "no_error", "No error", "The VE.Bus system reports no error.")
