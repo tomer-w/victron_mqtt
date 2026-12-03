@@ -60,6 +60,8 @@ from ._victron_enums import (
     TemperatureStatus,
     TemperatureType,
     VebusACInputType,
+    VebusChargeState,
+    VebusError,
     VictronProductId,
     VrmPortalMode,
 )
@@ -162,6 +164,8 @@ __all__ = [
     "TopicNotFoundError",
     "ValueType",
     "VebusACInputType",
+    "VebusChargeState",
+    "VebusError",
     "VictronDeviceEnum",
     "VictronEnum",
     "VictronProductId",
