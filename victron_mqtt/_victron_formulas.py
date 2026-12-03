@@ -296,8 +296,9 @@ def ess_user_mode_set(
         hub4_metric.set(ESSModeHub4.EXTERNAL_CONTROL)
     else:
         # BatteryLife/State is an optional dependency; only external control can be set without it.
-        assert state_metric is not None, "BatteryLife/State metric not found"
-        assert isinstance(state_metric, WritableMetric), "BatteryLife/State must be writable"
+        # Check before any write so Hub4Mode is not changed when the requested mode cannot be applied.
+        if not isinstance(state_metric, WritableMetric):
+            raise ValueError(f"ESS mode {mode.id} needs BatteryLife/State, which this installation does not publish")
         # Ensure Hub4Mode is not External control; preserve phase compensation setting
         if hub4_metric.value == ESSModeHub4.EXTERNAL_CONTROL:
             hub4_metric.set(ESSModeHub4.PHASE_COMPENSATION_ENABLED)
