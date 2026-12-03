@@ -1878,6 +1878,26 @@ class SwitchableOutputType(VictronEnum):
     )
 
 
+class PvInverterPosition(VictronEnum):
+    """PV inverter position Enum"""
+
+    AC_INPUT_1 = (0, "ac_input_1", "AC input 1", "The PV inverter is connected to AC input 1 of the inverter/charger.")
+    AC_OUTPUT = (1, "ac_output", "AC output", "The PV inverter is connected to the AC output of the inverter/charger.")
+    AC_INPUT_2 = (2, "ac_input_2", "AC input 2", "The PV inverter is connected to AC input 2 of the inverter/charger.")
+
+
+class ESSGridMetering(VictronEnum):
+    """ESS grid metering Enum (Settings/CGwacs/RunWithoutGridMeter)"""
+
+    EXTERNAL_METER = (0, "external_meter", "External meter", "ESS uses an external grid meter.")
+    INVERTER_CHARGER = (
+        1,
+        "inverter_charger",
+        "Inverter/charger",
+        "ESS runs without grid meter and uses the inverter/charger as meter.",
+    )
+
+
 class VebusChargeState(VictronEnum):
     """VE.Bus Charge State Enum"""
 
