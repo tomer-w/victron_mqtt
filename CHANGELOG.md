@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026.12.1 (2026-12-03)
+
+### Changes
+
+- Add battery alarm, history counter and relay topics @pos-ei-don (#153)
+- Add writable VE.Bus settings and system commands @pos-ei-don (#152)
+- Add system, ESS, Dynamic ESS and PV topics @pos-ei-don (#154)
+- Decode all state values shown by the Venus OS GUI and support ESS external control without BatteryLife @pos-ei-don (#150)
+- Add VE.Bus alarm, BMS, charge state and error topics @pos-ei-don (#151)
+
+### Contributors
+
+@pos-ei-don
+
+
 ## 2026.12.0 (2026-12-01)
 
 ### ⚠️ Breaking Changes
