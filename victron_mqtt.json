@@ -2678,10 +2678,10 @@
       "description": "Selected BMS mode for the battery."
     },
     {
-      "topic": "N/{installation_id}/battery/{device_id}/Relay/0/State",
+      "topic": "N/{installation_id}/battery/{device_id}/Relay/{relay}/State",
       "message_type": "MetricKind.SWITCH",
-      "short_id": "battery_relay_state",
-      "name": "Relay",
+      "short_id": "battery_relay_{relay}",
+      "name": "Relay {relay} state",
       "unit_of_measurement": null,
       "metric_type": "MetricType.ENUM",
       "metric_nature": "MetricNature.NONE",
@@ -2699,12 +2699,12 @@
       "key_values": {},
       "experimental": false,
       "depends_on": [],
-      "generic_name": "Relay",
+      "generic_name": "Relay {relay} state",
       "is_formula": false,
       "main_topic": false,
       "hidden": false,
       "sub_device_key": null,
-      "description": "State of the battery monitor relay. Can only be switched when the relay mode is set to remote."
+      "description": "State of a numbered battery monitor relay. Can only be switched when the relay mode is set to remote."
     },
     {
       "topic": "N/{installation_id}/battery/{device_id}/Soc",
