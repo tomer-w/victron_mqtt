@@ -3368,7 +3368,11 @@ topics: list[TopicDescriptor] = [
     ),
     TopicDescriptor(
         topic="$$func/system/ess_user_mode:ess_user_mode_set",
-        depends_on=["system_ess_batterylife_state_full", "system_ess_mode"],
+        depends_on=[
+            # BatteryLife/State is optional: with Hub4Mode 3 (external control) the mode is known without it.
+            TopicDependency("system_ess_batterylife_state_full", required=False),
+            "system_ess_mode",
+        ],
         message_type=MetricKind.SELECT,
         short_id="system_ess_batterylife_state",
         name="ESS mode",

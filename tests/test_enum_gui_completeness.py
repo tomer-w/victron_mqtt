@@ -10,7 +10,7 @@ class _Metric:
         self.value = value
 
 
-def _mode(bl: int, hub4: ESSModeHub4):
+def _mode(bl: int, hub4: ESSModeHub4) -> ESSUserMode | None:
     deps = {
         "a": _Metric("system_ess_batterylife_state_full", ESSState.from_code(bl)),
         "b": _Metric("system_ess_mode", hub4),
@@ -39,3 +39,28 @@ def test_ess_user_mode_external_control_without_batterylife_value() -> None:
         "b": _Metric("system_ess_mode", ESSModeHub4.EXTERNAL_CONTROL),
     }
     assert ess_user_mode(deps, None)[0] == ESSUserMode.EXTERNAL_CONTROL  # type: ignore[arg-type]
+
+
+import pytest  # noqa: E402
+
+from victron_mqtt.testing import create_mocked_hub, finalize_injection, hub_disconnect, inject_message  # noqa: E402
+
+
+@pytest.mark.asyncio
+async def test_ess_mode_created_without_batterylife_topic() -> None:
+    """Hub4Mode 3 alone must yield ESS mode 'external control'; BatteryLife/State may arrive later."""
+    hub = await create_mocked_hub()
+    await inject_message(hub, "N/123/settings/0/Settings/CGwacs/Hub4Mode", '{"value": 3}')
+    await finalize_injection(hub, disconnect=False)
+
+    metric = next(
+        m for d in hub.devices.values() for m in d.metrics if m.generic_short_id == "system_ess_batterylife_state"
+    )
+    assert metric.value == ESSUserMode.EXTERNAL_CONTROL
+
+    await inject_message(hub, "N/123/settings/0/Settings/CGwacs/Hub4Mode", '{"value": 1}')
+    await inject_message(hub, "N/123/settings/0/Settings/CGwacs/BatteryLife/State", '{"value": 9}')
+    await finalize_injection(hub, disconnect=False)
+    assert metric.value == ESSUserMode.KEEP_BATTERIES_CHARGED
+
+    await hub_disconnect(hub)
