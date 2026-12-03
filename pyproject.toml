@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "victron_mqtt"
-version = "2026.11.6"
+version = "2026.12.1"
 description = "Python library for communicating with Victron Venus OS MQTT interface"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -74,7 +74,7 @@ dependencies = [
 ]
 
 [tool.hatch.envs.test.scripts]
-cov = "pytest --cov=victron_mqtt {args:tests/static_test.py tests/static_hub_test.py tests/test_runtime_subscription_recovery.py tests/parsed_topics_test.py tests/test_unwrappers.py tests/test_firmware_update.py tests/test_device_custom_name.py}"
+cov = "pytest --cov=victron_mqtt {args:tests/static_test.py tests/static_hub_test.py tests/test_runtime_subscription_recovery.py tests/parsed_topics_test.py tests/test_unwrappers.py tests/test_firmware_update.py tests/test_device_custom_name.py tests/test_enum_gui_completeness.py}"
 
 [tool.hatch.envs.hatch-test]
 extra-dependencies = [
