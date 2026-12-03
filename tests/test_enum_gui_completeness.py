@@ -2,9 +2,9 @@
 BatteryLife/State when Hub4Mode reports external control."""
 
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import pytest
-import pytest_asyncio
 
 from victron_mqtt._victron_enums import ESSState, ESSUserMode, State
 from victron_mqtt.hub import Hub
@@ -35,8 +35,8 @@ def test_ess_state_disabled() -> None:
     assert ESSState.DISABLED.id == "disabled"
 
 
-@pytest_asyncio.fixture
-async def hub() -> AsyncIterator[Hub]:
+@asynccontextmanager
+async def _mocked_hub() -> AsyncIterator[Hub]:
     hub = await create_mocked_hub()
     try:
         yield hub
@@ -63,87 +63,96 @@ def _capture_writes(hub: Hub) -> list[tuple[str, object]]:
 
 
 @pytest.mark.asyncio
-async def test_ess_mode_external_control_with_disabled_batterylife(hub: Hub) -> None:
-    await _inject(hub, (HUB4, 3), (BATTERYLIFE, 0))
-    assert _ess_mode(hub).value == ESSUserMode.EXTERNAL_CONTROL
+async def test_ess_mode_external_control_with_disabled_batterylife() -> None:
+    async with _mocked_hub() as hub:
+        await _inject(hub, (HUB4, 3), (BATTERYLIFE, 0))
+        assert _ess_mode(hub).value == ESSUserMode.EXTERNAL_CONTROL
 
 
 @pytest.mark.asyncio
-async def test_ess_mode_unknown_for_disabled_batterylife_without_external_control(hub: Hub) -> None:
-    await _inject(hub, (HUB4, 1), (BATTERYLIFE, 0))
-    assert _ess_mode(hub).value is None
+async def test_ess_mode_unknown_for_disabled_batterylife_without_external_control() -> None:
+    async with _mocked_hub() as hub:
+        await _inject(hub, (HUB4, 1), (BATTERYLIFE, 0))
+        assert _ess_mode(hub).value is None
 
 
 @pytest.mark.asyncio
-async def test_ess_mode_external_control_with_null_batterylife(hub: Hub) -> None:
-    await _inject(hub, (HUB4, 3), (BATTERYLIFE, None))
-    assert _ess_mode(hub).value == ESSUserMode.EXTERNAL_CONTROL
+async def test_ess_mode_external_control_with_null_batterylife() -> None:
+    async with _mocked_hub() as hub:
+        await _inject(hub, (HUB4, 3), (BATTERYLIFE, None))
+        assert _ess_mode(hub).value == ESSUserMode.EXTERNAL_CONTROL
 
 
 @pytest.mark.asyncio
-async def test_ess_mode_created_without_batterylife_topic(hub: Hub) -> None:
-    await _inject(hub, (HUB4, 3))
-    assert _ess_mode(hub).value == ESSUserMode.EXTERNAL_CONTROL
+async def test_ess_mode_created_without_batterylife_topic() -> None:
+    async with _mocked_hub() as hub:
+        await _inject(hub, (HUB4, 3))
+        assert _ess_mode(hub).value == ESSUserMode.EXTERNAL_CONTROL
 
 
 @pytest.mark.asyncio
-async def test_ess_mode_recalculated_when_batterylife_arrives_late(hub: Hub) -> None:
-    await _inject(hub, (HUB4, 1))
-    metric = _ess_mode(hub)
-    assert metric.value is None
+async def test_ess_mode_recalculated_when_batterylife_arrives_late() -> None:
+    async with _mocked_hub() as hub:
+        await _inject(hub, (HUB4, 1))
+        metric = _ess_mode(hub)
+        assert metric.value is None
 
-    await _inject(hub, (BATTERYLIFE, 9))
-    assert _ess_mode(hub) is metric
-    assert metric.value == ESSUserMode.KEEP_BATTERIES_CHARGED
-
-
-@pytest.mark.asyncio
-async def test_set_external_control_without_batterylife_writes_only_hub4mode(hub: Hub) -> None:
-    await _inject(hub, (HUB4, 1))
-    metric = _ess_mode(hub)
-    assert isinstance(metric, WritableMetric)
-    writes = _capture_writes(hub)
-
-    metric.set(ESSUserMode.EXTERNAL_CONTROL)
-
-    assert [topic for topic, _ in writes] == ["W/123/settings/0/Settings/CGwacs/Hub4Mode"]
+        await _inject(hub, (BATTERYLIFE, 9))
+        assert _ess_mode(hub) is metric
+        assert metric.value == ESSUserMode.KEEP_BATTERIES_CHARGED
 
 
 @pytest.mark.asyncio
-async def test_set_other_mode_without_batterylife_writes_nothing(hub: Hub) -> None:
-    await _inject(hub, (HUB4, 3))
-    metric = _ess_mode(hub)
-    assert isinstance(metric, WritableMetric)
-    writes = _capture_writes(hub)
+async def test_set_external_control_without_batterylife_writes_only_hub4mode() -> None:
+    async with _mocked_hub() as hub:
+        await _inject(hub, (HUB4, 1))
+        metric = _ess_mode(hub)
+        assert isinstance(metric, WritableMetric)
+        writes = _capture_writes(hub)
 
-    with pytest.raises(ValueError, match="BatteryLife/State"):
+        metric.set(ESSUserMode.EXTERNAL_CONTROL)
+
+        assert [topic for topic, _ in writes] == ["W/123/settings/0/Settings/CGwacs/Hub4Mode"]
+
+
+@pytest.mark.asyncio
+async def test_set_other_mode_without_batterylife_writes_nothing() -> None:
+    async with _mocked_hub() as hub:
+        await _inject(hub, (HUB4, 3))
+        metric = _ess_mode(hub)
+        assert isinstance(metric, WritableMetric)
+        writes = _capture_writes(hub)
+
+        with pytest.raises(ValueError, match="BatteryLife/State"):
+            metric.set(ESSUserMode.KEEP_BATTERIES_CHARGED)
+
+        assert writes == []
+
+
+@pytest.mark.asyncio
+async def test_set_mode_with_both_topics_keeps_phase_setting() -> None:
+    async with _mocked_hub() as hub:
+        await _inject(hub, (HUB4, 2), (BATTERYLIFE, 1))
+        metric = _ess_mode(hub)
+        assert isinstance(metric, WritableMetric)
+        writes = _capture_writes(hub)
+
         metric.set(ESSUserMode.KEEP_BATTERIES_CHARGED)
 
-    assert writes == []
+        assert [topic for topic, _ in writes] == ["W/123/settings/0/Settings/CGwacs/BatteryLife/State"]
 
 
 @pytest.mark.asyncio
-async def test_set_mode_with_both_topics_keeps_phase_setting(hub: Hub) -> None:
-    await _inject(hub, (HUB4, 2), (BATTERYLIFE, 1))
-    metric = _ess_mode(hub)
-    assert isinstance(metric, WritableMetric)
-    writes = _capture_writes(hub)
+async def test_set_mode_leaving_external_control_writes_hub4mode_and_batterylife() -> None:
+    async with _mocked_hub() as hub:
+        await _inject(hub, (HUB4, 3), (BATTERYLIFE, 0))
+        metric = _ess_mode(hub)
+        assert isinstance(metric, WritableMetric)
+        writes = _capture_writes(hub)
 
-    metric.set(ESSUserMode.KEEP_BATTERIES_CHARGED)
+        metric.set(ESSUserMode.OPTIMIZED_BATTERY_LIFE)
 
-    assert [topic for topic, _ in writes] == ["W/123/settings/0/Settings/CGwacs/BatteryLife/State"]
-
-
-@pytest.mark.asyncio
-async def test_set_mode_leaving_external_control_writes_hub4mode_and_batterylife(hub: Hub) -> None:
-    await _inject(hub, (HUB4, 3), (BATTERYLIFE, 0))
-    metric = _ess_mode(hub)
-    assert isinstance(metric, WritableMetric)
-    writes = _capture_writes(hub)
-
-    metric.set(ESSUserMode.OPTIMIZED_BATTERY_LIFE)
-
-    assert writes == [
-        ("W/123/settings/0/Settings/CGwacs/Hub4Mode", '{"value": 1}'),
-        ("W/123/settings/0/Settings/CGwacs/BatteryLife/State", '{"value": 1}'),
-    ]
+        assert writes == [
+            ("W/123/settings/0/Settings/CGwacs/Hub4Mode", '{"value": 1}'),
+            ("W/123/settings/0/Settings/CGwacs/BatteryLife/State", '{"value": 1}'),
+        ]
