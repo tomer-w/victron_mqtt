@@ -10412,7 +10412,10 @@
       "key_values": {},
       "experimental": false,
       "depends_on": [
-        "system_ess_batterylife_state_full",
+        {
+          "short_id": "system_ess_batterylife_state_full",
+          "required": false
+        },
         "system_ess_mode"
       ],
       "generic_name": "ESS mode",
@@ -18154,6 +18157,12 @@
       "name": "ESSState",
       "EnumValues": [
         {
+          "id": "disabled",
+          "name": "Disabled",
+          "value": 0,
+          "description": "BatteryLife is disabled; set by the GUI together with Hub4Mode 3 for external control."
+        },
+        {
           "id": "with_battery_life",
           "name": "Optimized mode with BatteryLife",
           "value": 1,
@@ -19338,6 +19347,24 @@
           "description": "Charge current is limited to prevent excessive battery voltage rise."
         },
         {
+          "id": "load_detect",
+          "name": "Load detect",
+          "value": 249,
+          "description": "The inverter is in search mode and periodically checks whether an AC load is connected."
+        },
+        {
+          "id": "blocked",
+          "name": "Blocked",
+          "value": 250,
+          "description": "The device is blocked and will not charge or invert."
+        },
+        {
+          "id": "test",
+          "name": "Test",
+          "value": 251,
+          "description": "The device is running a self-test."
+        },
+        {
           "id": "external_control",
           "name": "External control",
           "value": 252,
@@ -19366,6 +19393,12 @@
           "name": "Scheduled recharging",
           "value": 259,
           "description": "The system is charging during an active scheduled-charge window."
+        },
+        {
+          "id": "dynamic_ess",
+          "name": "Dynamic ESS",
+          "value": 260,
+          "description": "The system is following a Dynamic ESS schedule."
         }
       ]
     },
