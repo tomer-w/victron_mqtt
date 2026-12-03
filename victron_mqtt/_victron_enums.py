@@ -708,6 +708,14 @@ class State(VictronEnum):
         "Battery Safe",
         "Charge current is limited to prevent excessive battery voltage rise.",
     )
+    LOAD_DETECT = (
+        249,
+        "load_detect",
+        "Load detect",
+        "The inverter is in search mode and periodically checks whether an AC load is connected.",
+    )
+    BLOCKED = (250, "blocked", "Blocked", "The device is blocked and will not charge or invert.")
+    TEST = (251, "test", "Test", "The device is running a self-test.")
     EXTERNAL_CONTROL = (
         252,
         "external_control",
@@ -732,6 +740,12 @@ class State(VictronEnum):
         "scheduled_recharging",
         "Scheduled recharging",
         "The system is charging during an active scheduled-charge window.",
+    )
+    DYNAMIC_ESS = (
+        260,
+        "dynamic_ess",
+        "Dynamic ESS",
+        "The system is following a Dynamic ESS schedule.",
     )
 
 
@@ -1484,6 +1498,13 @@ class DigitalInputState(VictronEnum):
 class ESSState(VictronEnum):
     """ESS State Enum"""
 
+    # 0 is written by the GUI when ESS mode "External control" is selected (Hub4Mode = 3)
+    DISABLED = (
+        0,
+        "disabled",
+        "Disabled",
+        "BatteryLife is disabled; set by the GUI together with Hub4Mode 3 for external control.",
+    )
     # Optimized mode with BatteryLife:
     # 1 is Value set by the GUI when BatteryLife is enabled. Hub4Control uses it to find the right BatteryLife state (values 2-7) based on system state
     WITH_BATTERY_LIFE = (
