@@ -18805,19 +18805,19 @@
         },
         {
           "id": "no_ess",
-          "name": "No ESS",
+          "name": "No ESS device found",
           "value": 1,
           "description": "Dynamic ESS cannot operate because ESS is unavailable."
         },
         {
           "id": "ess_mode",
-          "name": "ESS mode",
+          "name": "ESS mode not supported",
           "value": 2,
           "description": "Dynamic ESS cannot operate with the currently selected ESS mode."
         },
         {
           "id": "no_schedule",
-          "name": "No matching schedule",
+          "name": "No schedule for the current time",
           "value": 3,
           "description": "Dynamic ESS has no schedule matching the current time."
         },
@@ -18829,7 +18829,7 @@
         },
         {
           "id": "battry_capacity_not_configured",
-          "name": "Battery capacity not configured",
+          "name": "Battery capacity not set",
           "value": 5,
           "description": "Dynamic ESS cannot calculate a schedule because battery capacity is not configured."
         }
@@ -18875,133 +18875,133 @@
       "EnumValues": [
         {
           "id": "scheduled_selfconsume",
-          "name": "Scheduled self-consume",
+          "name": "Self-consumption",
           "value": 1,
           "description": "Dynamic ESS follows the scheduled target while prioritizing local self-consumption."
         },
         {
           "id": "scheduled_charge_allow_grid",
-          "name": "Scheduled charge allow grid",
+          "name": "Charging from grid to target SOC",
           "value": 2,
           "description": "Dynamic ESS charges on schedule and may import the required power from the grid."
         },
         {
           "id": "scheduled_charge_enhanced",
-          "name": "Scheduled charge enhanced",
+          "name": "Charging from solar to target SOC",
           "value": 3,
           "description": "Dynamic ESS increases scheduled charging to recover the target state of charge."
         },
         {
           "id": "selfconsume_accept_charge",
-          "name": "Self-consume accept charge",
+          "name": "Self-consumption, storing solar surplus",
           "value": 4,
           "description": "Dynamic ESS accepts additional charging while operating in self-consumption mode."
         },
         {
           "id": "idle_scheduled_feedin",
-          "name": "Idle scheduled feed-in",
+          "name": "Idle, feeding solar surplus into the grid",
           "value": 5,
           "description": "Dynamic ESS remains idle while scheduled energy is exported to the grid."
         },
         {
           "id": "scheduled_discharge",
-          "name": "Scheduled discharge",
+          "name": "Discharging to target SOC",
           "value": 6,
           "description": "Dynamic ESS discharges the battery to follow the active schedule."
         },
         {
           "id": "selfconsume_accept_discharge",
-          "name": "Self-consume accept discharge",
+          "name": "Self-consumption, supplying loads",
           "value": 7,
           "description": "Dynamic ESS permits additional battery discharge for local self-consumption."
         },
         {
           "id": "idle_maintain_surplus",
-          "name": "Idle maintain surplus",
+          "name": "Idle, maintaining surplus",
           "value": 8,
           "description": "Dynamic ESS remains idle to preserve an available energy surplus."
         },
         {
           "id": "idle_maintain_targetsoc",
-          "name": "Idle maintain target SoC",
+          "name": "Idle, maintaining target SOC",
           "value": 9,
           "description": "Dynamic ESS remains idle because the battery is at its target state of charge."
         },
         {
           "id": "scheduled_charge_smooth_transition",
-          "name": "Scheduled charge smooth transition",
+          "name": "Charging towards the next target SOC",
           "value": 10,
           "description": "Dynamic ESS gradually transitions into scheduled charging."
         },
         {
           "id": "scheduled_charge_feedin",
-          "name": "Scheduled charge feed-in",
+          "name": "Charging to target SOC, feeding in the rest",
           "value": 11,
           "description": "Dynamic ESS charges on schedule while allowing permitted grid feed-in."
         },
         {
           "id": "scheduled_charge_no_grid",
-          "name": "Scheduled charge no grid",
+          "name": "Charging to target SOC without grid",
           "value": 12,
           "description": "Dynamic ESS charges on schedule without importing energy from the grid."
         },
         {
           "id": "scheduled_minimum_discharge",
-          "name": "Scheduled minimum discharge",
+          "name": "Discharging at minimum rate",
           "value": 13,
           "description": "Dynamic ESS applies the minimum discharge needed to follow the schedule."
         },
         {
           "id": "selfconsume_no_grid",
-          "name": "Self-consume no grid",
+          "name": "Charging from solar only",
           "value": 14,
           "description": "Dynamic ESS serves local loads without importing energy from the grid."
         },
         {
           "id": "idle_no_opportunity",
-          "name": "Idle no opportunity",
+          "name": "Idle, no way to reach target SOC",
           "value": 15,
           "description": "Dynamic ESS remains idle because no profitable charge or discharge opportunity exists."
         },
         {
           "id": "unscheduled_charge_catchup_targetsoc",
-          "name": "Unscheduled charge catch-up target SoC",
+          "name": "Catching up to target SOC",
           "value": 16,
           "description": "Dynamic ESS charges outside the schedule to catch up to the target state of charge."
         },
         {
           "id": "selfconsume_increased_discharge",
-          "name": "Self-consume increased discharge",
+          "name": "Self-consumption, increased discharge",
           "value": 17,
           "description": "Dynamic ESS increases battery discharge to cover local consumption."
         },
         {
           "id": "keep_battery_charged",
-          "name": "Keep battery charged",
+          "name": "Keeping battery charged",
           "value": 18,
           "description": "Dynamic ESS retains energy to keep the battery charged."
         },
         {
           "id": "scheduled_discharge_smooth_transition",
-          "name": "Scheduled discharge smooth transition",
+          "name": "Discharging towards the next target SOC",
           "value": 19,
           "description": "Dynamic ESS gradually transitions into scheduled discharging."
         },
         {
           "id": "dess_disabled",
-          "name": "DESS disabled",
+          "name": "Dynamic ESS disabled",
           "value": 92,
           "description": "No reactive strategy is active because Dynamic ESS is disabled."
         },
         {
           "id": "selfconsume_unexpected_exception",
-          "name": "Self-consume unexpected exception",
+          "name": "Self-consumption after an internal error",
           "value": 93,
           "description": "Dynamic ESS fell back from self-consumption because of an unexpected internal exception."
         },
         {
           "id": "selfconsume_faulty_chargerate",
-          "name": "Self-consume faulty charge rate",
+          "name": "Self-consumption, no charge rate available",
           "value": 94,
           "description": "Dynamic ESS cannot use the calculated charge rate for self-consumption."
         },
@@ -19013,13 +19013,13 @@
         },
         {
           "id": "ess_low_soc",
-          "name": "ESS low SoC",
+          "name": "Battery below minimum SOC",
           "value": 96,
           "description": "Dynamic ESS is constrained because ESS reports a low battery state of charge."
         },
         {
           "id": "selfconsume_unmapped_state",
-          "name": "Self-consume unmapped state",
+          "name": "Self-consumption, unexpected situation",
           "value": 97,
           "description": "Dynamic ESS cannot map the current ESS state to self-consumption behavior."
         },
@@ -19031,7 +19031,7 @@
         },
         {
           "id": "no_window",
-          "name": "No window",
+          "name": "Self-consumption, no schedule for now",
           "value": 99,
           "description": "Dynamic ESS has no applicable schedule window."
         }
@@ -19427,7 +19427,7 @@
         },
         {
           "id": "ok",
-          "name": "Ok",
+          "name": "OK",
           "value": 8,
           "description": "The configured digital-input translation reports this state: Ok."
         },
@@ -20701,49 +20701,49 @@
         },
         {
           "id": "low_power",
-          "name": "Low power",
+          "name": "AES mode",
           "value": 1,
           "description": "The device is operating in a reduced-power state."
         },
         {
           "id": "fault",
-          "name": "Fault",
+          "name": "Fault condition",
           "value": 2,
           "description": "The device has stopped because of a fault."
         },
         {
           "id": "bulk",
-          "name": "Bulk",
+          "name": "Bulk charging",
           "value": 3,
           "description": "The charger is delivering maximum available current during bulk charging."
         },
         {
           "id": "absorption",
-          "name": "Absorption",
+          "name": "Absorption charging",
           "value": 4,
           "description": "The charger is holding the absorption voltage while charge current tapers."
         },
         {
           "id": "float",
-          "name": "Float",
+          "name": "Float charging",
           "value": 5,
           "description": "The charger is maintaining the battery at its float voltage."
         },
         {
           "id": "storage",
-          "name": "Storage",
+          "name": "Storage mode",
           "value": 6,
           "description": "The charger is maintaining the lower long-term storage voltage."
         },
         {
           "id": "equalize",
-          "name": "Equalize",
+          "name": "Equalisation charging",
           "value": 7,
           "description": "The charger is performing a controlled equalization charge."
         },
         {
           "id": "passthrough",
-          "name": "Passthrough",
+          "name": "Pass-thru",
           "value": 8,
           "description": "AC input is being passed through to the AC output."
         },
@@ -20755,13 +20755,13 @@
         },
         {
           "id": "power_assist",
-          "name": "Power Assist",
+          "name": "Assisting",
           "value": 10,
           "description": "The inverter is supplementing the AC input with battery power."
         },
         {
           "id": "power_supply",
-          "name": "Power supply",
+          "name": "Power supply mode",
           "value": 11,
           "description": "The charger is operating as a regulated DC power supply."
         },
@@ -20785,7 +20785,7 @@
         },
         {
           "id": "starting_up",
-          "name": "Starting up",
+          "name": "Wake up",
           "value": 245,
           "description": "The device is completing its startup sequence."
         },
@@ -20803,7 +20803,7 @@
         },
         {
           "id": "battery_safe",
-          "name": "Battery Safe",
+          "name": "Battery safe",
           "value": 248,
           "description": "Charge current is limited to prevent excessive battery voltage rise."
         },
@@ -20845,13 +20845,13 @@
         },
         {
           "id": "recharging",
-          "name": "Recharging",
+          "name": "Recharge",
           "value": 258,
           "description": "The system is recharging after state of charge fell below its threshold."
         },
         {
           "id": "scheduled_recharging",
-          "name": "Scheduled recharging",
+          "name": "Scheduled",
           "value": 259,
           "description": "The system is charging during an active scheduled-charge window."
         },
@@ -20928,7 +20928,7 @@
         },
         {
           "id": "bilge_pump_control",
-          "name": "Bilge pump control",
+          "name": "Bilge pump",
           "value": 10,
           "description": "The switchable output uses this control interface: Bilge pump control."
         },
