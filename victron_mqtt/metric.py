@@ -6,6 +6,7 @@ Support for Victron Venus sensors. The sensor itself has no logic,
 from __future__ import annotations
 
 import logging
+import math
 import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
@@ -262,8 +263,8 @@ class Metric:
         setting, e.g. a fast lane for a few power values. None disables throttling, 0 notifies
         on every received message.
         """
-        if value is not None and value < 0:
-            raise ValueError("update_interval_seconds must be None or >= 0")
+        if value is not None and (not math.isfinite(value) or value < 0):
+            raise ValueError("update_interval_seconds must be None or a finite number >= 0")
         self._update_interval_seconds = value
 
     @property

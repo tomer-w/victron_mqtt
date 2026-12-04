@@ -730,8 +730,10 @@ async def test_update_interval_override_per_metric(mock_time: MagicMock) -> None
     assert fast.on_update.call_count == fast_calls + 1
     assert slow.on_update.call_count == slow_calls
 
-    with pytest.raises(ValueError, match="must be None or >= 0"):
-        fast.update_interval_seconds = -1
+    for invalid in (-1, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="must be None or a finite number >= 0"):
+            fast.update_interval_seconds = invalid  # type: ignore[assignment]
+    assert fast.update_interval_seconds == 1, "Invalid values leave the override unchanged"
 
     await hub_disconnect(hub, mock_time)
 
