@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026.12.2 (2026-12-04)
+
+### Changes
+
+- Align entity names with the Victron GUI (gui-v2) @pos-ei-don (#155)
+- Align enum state texts with the Victron GUI (gui-v2) @pos-ei-don (#156)
+
+### Contributors
+
+@pos-ei-don
+
+
 ## 2026.12.1 (2026-12-03)
 
 ### Changes
