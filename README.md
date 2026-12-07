@@ -87,8 +87,9 @@ hub = victron_mqtt.Hub(
 - `"auto"` — per-metric interval chosen by the library based on the metric type: fast-changing metrics users watch live (power, current, location) update every few seconds, while the rest use a longer interval. See `AUTO_UPDATE_INTERVALS` in `victron_mqtt.constants`.
 - `"auto_unthrottled"` — like `"auto"`, but fast-changing metrics update on every value change with no time limit.
 
-**Battery energy across restarts:** Pass a writable filename to `checkpoint_path`
-to resume `system_dc_battery_charge_energy` and `system_dc_battery_discharge_energy`
+**Energy totals across restarts:** Pass a writable filename to `checkpoint_path`
+to resume calculated cumulative energy (`system_dc_battery_charge_energy`,
+`system_dc_battery_discharge_energy` and `system_dc_pv_energy`)
 from their unrounded kWh totals. Use a separate file for each concurrently running
 Hub. The library creates missing parent directories and matches totals by GX
 installation ID (including auto-discovery) and metric ID. The first power sample
@@ -98,7 +99,9 @@ Hardware counters and other formulas are unaffected. Omitting the option or pass
 
 Changed totals are saved by atomic file replacement every 60 seconds and flushed by
 `await hub.disconnect()`. A crash can lose changes since the last successful write.
-I/O errors are logged; an unreadable or unsupported checkpoint is left untouched.
+I/O errors are logged. A damaged checkpoint is ignored with a warning, so totals start
+from 0, and is replaced by the next save. A checkpoint from a newer library version
+is left untouched and not used.
 
 **Key properties:**
 - `hub.devices` — dict of all devices with visible metrics

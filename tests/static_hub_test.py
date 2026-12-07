@@ -4435,21 +4435,24 @@ class TestLeftRiemannSum:
 
 
 @pytest.mark.asyncio
-async def test_battery_energy_checkpoint_restart(tmp_path: Path) -> None:
-    """Restore both native totals before discovery callbacks, without integrating downtime."""
+async def test_energy_checkpoint_restart(tmp_path: Path) -> None:
+    """Restore all cumulative native totals before discovery callbacks, without integrating downtime."""
     path = tmp_path / "missing" / "energy.json"
     power = "N/123/system/0/Dc/Battery/Power"
+    pv_power = "N/123/system/0/Dc/Pv/Power"
     charge = "system_0_system_dc_battery_charge_energy"
     discharge = "system_0_system_dc_battery_discharge_energy"
+    pv = "system_0_system_dc_pv_energy"
     with patch("victron_mqtt.formula_common.time") as clock:
         hub = await create_mocked_hub(checkpoint_path=str(path))
         clock.monotonic.return_value = 10
         await inject_message(hub, power, '{"value": 1000}')
-        await inject_message(hub, "N/123/system/0/Dc/Pv/Power", '{"value": 2000}')
+        await inject_message(hub, pv_power, '{"value": 2000}')
         await inject_message(hub, "N/123/battery/7/History/ChargedEnergy", '{"value": 42}')
         await finalize_injection(hub, disconnect=False)
         clock.monotonic.return_value = 20
         await inject_message(hub, power, '{"value": -2000}')
+        await inject_message(hub, pv_power, '{"value": 2000}')
         clock.monotonic.return_value = 27
         await inject_message(hub, power, '{"value": 1000}')
         hub._keepalive_metrics(force_invalidate=True)
@@ -4457,7 +4460,7 @@ async def test_battery_energy_checkpoint_restart(tmp_path: Path) -> None:
         await hub.disconnect()
 
         assert json.loads(path.read_text())["totals"] == pytest.approx(
-            {f"123/{charge}": 10 / 3600, f"123/{discharge}": 14 / 3600}
+            {f"123/{charge}": 10 / 3600, f"123/{discharge}": 14 / 3600, f"123/{pv}": 20 / 3600}
         )
         resumed = await create_mocked_hub(checkpoint_path=str(path))
         discovered: dict[str, MetricValue] = {}
@@ -4468,10 +4471,12 @@ async def test_battery_energy_checkpoint_restart(tmp_path: Path) -> None:
         resumed.on_new_metric = capture
         clock.monotonic.return_value = 100_000
         await inject_message(resumed, power, '{"value": 900}')
+        await inject_message(resumed, pv_power, '{"value": 0}')
         await inject_message(resumed, "N/123/system/7/Dc/Battery/Power", '{"value": 1000}')
         await finalize_injection(resumed, disconnect=False)
         assert discovered[charge] == 0.003
         assert discovered[discharge] == 0.004
+        assert discovered[pv] == 0.006
         assert discovered["system_7_system_dc_battery_charge_energy"] == 0
         clock.monotonic.return_value += 2.4
         await inject_message(resumed, power, '{"value": -2000}')
@@ -4484,6 +4489,7 @@ async def test_battery_energy_checkpoint_restart(tmp_path: Path) -> None:
         totals = json.loads(path.read_text())["totals"]
         assert totals[f"123/{charge}"] == pytest.approx((10 + 0.9 * 2.4) / 3600)
         assert totals[f"123/{discharge}"] == pytest.approx((14 + 2 * 6) / 3600)
+        assert totals[f"123/{pv}"] == pytest.approx(20 / 3600)
 
         other = await create_mocked_hub(installation_id="other", checkpoint_path=str(path))
         await inject_message(other, "N/other/system/0/Dc/Battery/Power", '{"value": 1000}')
@@ -4494,7 +4500,7 @@ async def test_battery_energy_checkpoint_restart(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_battery_energy_checkpoint_disabled() -> None:
+async def test_energy_checkpoint_disabled() -> None:
     with patch.object(hub_module, "Checkpoint") as factory:
         hub = await create_mocked_hub()
         await inject_message(hub, "N/123/system/0/Dc/Battery/Power", '{"value": 1000}')
@@ -4504,8 +4510,29 @@ async def test_battery_energy_checkpoint_disabled() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("contents", ["{", '{"version": 2, "totals": {}}'])
-async def test_battery_energy_checkpoint_unreadable(tmp_path: Path, caplog: pytest.LogCaptureFixture, contents: str):
+@pytest.mark.parametrize(
+    ("contents", "message"),
+    [
+        ("{", "Ignoring damaged energy checkpoint"),
+        ('{"version": "1", "totals": {}}', "Ignoring damaged energy checkpoint"),
+        ('{"version": 1, "totals": {"123/x": -1}}', "Ignoring invalid energy total"),
+    ],
+)
+async def test_energy_checkpoint_damaged(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, contents: str, message: str
+) -> None:
+    """Damaged content is ignored once and replaced by the next save, even with no new totals."""
+    path = tmp_path / "energy.json"
+    path.write_text(contents)
+    hub = await create_mocked_hub(checkpoint_path=str(path))
+    await hub.disconnect()
+    assert message in caplog.text
+    assert json.loads(path.read_text()) == {"version": 1, "totals": {}}
+
+
+@pytest.mark.asyncio
+async def test_energy_checkpoint_newer_version(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    contents = '{"version": 2, "totals": {}}'
     path = tmp_path / "energy.json"
     path.write_text(contents)
     hub = await create_mocked_hub(checkpoint_path=str(path))
@@ -4517,7 +4544,7 @@ async def test_battery_energy_checkpoint_unreadable(tmp_path: Path, caplog: pyte
 
 
 @pytest.mark.asyncio
-async def test_battery_energy_checkpoint_failed_replace(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+async def test_energy_checkpoint_failed_replace(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     path = tmp_path / "energy.json"
     charge = "system_0_system_dc_battery_charge_energy"
     discharge = "system_0_system_dc_battery_discharge_energy"
@@ -4537,7 +4564,7 @@ async def test_battery_energy_checkpoint_failed_replace(tmp_path: Path, caplog: 
 
 
 @pytest.mark.asyncio
-async def test_battery_energy_checkpoint_flush_inflight(tmp_path: Path) -> None:
+async def test_energy_checkpoint_flush_inflight(tmp_path: Path) -> None:
     """Shutdown waits for a periodic write and saves any newer samples after it."""
     path = tmp_path / "energy.json"
     power = "N/123/system/0/Dc/Battery/Power"
