@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.3 (2026-12-07)
+
+### Changes
+
+- Checkpoint cumulative formula energy across restarts @tomer-w (#158)
+
+### Contributors
+
+@tomer-w and @Copilot
+
+
 ## 2026.12.2 (2026-12-04)
 
 ### Changes
