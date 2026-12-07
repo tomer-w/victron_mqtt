@@ -7,6 +7,7 @@ import json
 import logging
 import ssl
 import threading
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
@@ -18,6 +19,7 @@ from paho.mqtt.reasoncodes import ReasonCode
 
 import victron_mqtt
 from victron_mqtt import NotConnectedError, PublishError
+from victron_mqtt import _checkpoint as checkpoint_module
 from victron_mqtt import _exceptions as exceptions_module
 from victron_mqtt import hub as hub_module
 from victron_mqtt._victron_enums import ChargeSchedule, DeviceType, DVCCMode, GenericOnOff
@@ -4430,6 +4432,147 @@ class TestLeftRiemannSum:
         metric.value = None
         result = left_riemann_sum({"m": metric}, None)
         assert result is None
+
+
+@pytest.mark.asyncio
+async def test_battery_energy_checkpoint_restart(tmp_path: Path) -> None:
+    """Restore both native totals before discovery callbacks, without integrating downtime."""
+    path = tmp_path / "missing" / "energy.json"
+    power = "N/123/system/0/Dc/Battery/Power"
+    charge = "system_0_system_dc_battery_charge_energy"
+    discharge = "system_0_system_dc_battery_discharge_energy"
+    with patch("victron_mqtt.formula_common.time") as clock:
+        hub = await create_mocked_hub(checkpoint_path=str(path))
+        clock.monotonic.return_value = 10
+        await inject_message(hub, power, '{"value": 1000}')
+        await inject_message(hub, "N/123/system/0/Dc/Pv/Power", '{"value": 2000}')
+        await inject_message(hub, "N/123/battery/7/History/ChargedEnergy", '{"value": 42}')
+        await finalize_injection(hub, disconnect=False)
+        clock.monotonic.return_value = 20
+        await inject_message(hub, power, '{"value": -2000}')
+        clock.monotonic.return_value = 27
+        await inject_message(hub, power, '{"value": 1000}')
+        hub._keepalive_metrics(force_invalidate=True)
+        assert not hub._all_metrics[charge].available
+        await hub.disconnect()
+
+        assert json.loads(path.read_text())["totals"] == pytest.approx(
+            {f"123/{charge}": 10 / 3600, f"123/{discharge}": 14 / 3600}
+        )
+        resumed = await create_mocked_hub(checkpoint_path=str(path))
+        discovered: dict[str, MetricValue] = {}
+
+        def capture(_hub: Hub, _device: Device, metric: Metric) -> None:
+            discovered[metric.unique_id] = metric.value
+
+        resumed.on_new_metric = capture
+        clock.monotonic.return_value = 100_000
+        await inject_message(resumed, power, '{"value": 900}')
+        await inject_message(resumed, "N/123/system/7/Dc/Battery/Power", '{"value": 1000}')
+        await finalize_injection(resumed, disconnect=False)
+        assert discovered[charge] == 0.003
+        assert discovered[discharge] == 0.004
+        assert discovered["system_7_system_dc_battery_charge_energy"] == 0
+        clock.monotonic.return_value += 2.4
+        await inject_message(resumed, power, '{"value": -2000}')
+        resumed._on_disconnect(resumed._client, None, DisconnectFlags(False), ReasonCode(PacketTypes.DISCONNECT))
+        resumed._on_connect(resumed._client, None, ConnectFlags(False), ReasonCode(PacketTypes.CONNACK))
+        await sleep_short()
+        clock.monotonic.return_value += 6
+        await inject_message(resumed, power, '{"value": 900}')
+        await resumed.disconnect()
+        totals = json.loads(path.read_text())["totals"]
+        assert totals[f"123/{charge}"] == pytest.approx((10 + 0.9 * 2.4) / 3600)
+        assert totals[f"123/{discharge}"] == pytest.approx((14 + 2 * 6) / 3600)
+
+        other = await create_mocked_hub(installation_id="other", checkpoint_path=str(path))
+        await inject_message(other, "N/other/system/0/Dc/Battery/Power", '{"value": 1000}')
+        await finalize_injection(other)
+        assert other._all_metrics[charge].value == 0
+        assert other._all_metrics[discharge].value == 0
+        assert json.loads(path.read_text())["totals"][f"123/{charge}"] == totals[f"123/{charge}"]
+
+
+@pytest.mark.asyncio
+async def test_battery_energy_checkpoint_disabled() -> None:
+    with patch.object(hub_module, "Checkpoint") as factory:
+        hub = await create_mocked_hub()
+        await inject_message(hub, "N/123/system/0/Dc/Battery/Power", '{"value": 1000}')
+        await finalize_injection(hub)
+        assert hub._all_metrics["system_0_system_dc_battery_charge_energy"].value == 0
+        factory.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("contents", ["{", '{"version": 2, "totals": {}}'])
+async def test_battery_energy_checkpoint_unreadable(tmp_path: Path, caplog: pytest.LogCaptureFixture, contents: str):
+    path = tmp_path / "energy.json"
+    path.write_text(contents)
+    hub = await create_mocked_hub(checkpoint_path=str(path))
+    await inject_message(hub, "N/123/system/0/Dc/Battery/Power", '{"value": 1000}')
+    await finalize_injection(hub)
+    assert hub._all_metrics["system_0_system_dc_battery_charge_energy"].value == 0
+    assert "Cannot read energy checkpoint" in caplog.text
+    assert path.read_text() == contents
+
+
+@pytest.mark.asyncio
+async def test_battery_energy_checkpoint_failed_replace(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    path = tmp_path / "energy.json"
+    charge = "system_0_system_dc_battery_charge_energy"
+    discharge = "system_0_system_dc_battery_discharge_energy"
+    original = json.dumps({"version": 1, "totals": {f"123/{charge}": 1.25, f"123/{discharge}": -3}})
+    path.write_text(original)
+    hub = await create_mocked_hub(checkpoint_path=str(path))
+    await inject_message(hub, "N/123/system/0/Dc/Battery/Power", '{"value": 500}')
+    await finalize_injection(hub, disconnect=False)
+    assert hub._all_metrics[charge].value == 1.25
+    assert hub._all_metrics[discharge].value == 0
+    assert "Ignoring invalid energy total" in caplog.text
+    with patch.object(Path, "replace", side_effect=PermissionError("read-only")):
+        await hub.disconnect()
+    assert "Cannot write energy checkpoint" in caplog.text
+    assert path.read_text() == original
+    assert list(tmp_path.iterdir()) == [path]
+
+
+@pytest.mark.asyncio
+async def test_battery_energy_checkpoint_flush_inflight(tmp_path: Path) -> None:
+    """Shutdown waits for a periodic write and saves any newer samples after it."""
+    path = tmp_path / "energy.json"
+    power = "N/123/system/0/Dc/Battery/Power"
+    loop = asyncio.get_running_loop()
+    writing = asyncio.Event()
+    release = threading.Event()
+    with patch.object(checkpoint_module, "_INTERVAL_SECONDS", 0.02), patch("victron_mqtt.formula_common.time") as clock:
+        hub = await create_mocked_hub(checkpoint_path=str(path))
+        checkpoint = hub._checkpoint
+        assert checkpoint is not None
+        write = checkpoint._write
+
+        def slow_write(totals: dict[str, float]) -> None:
+            loop.call_soon_threadsafe(writing.set)
+            assert release.wait(5), "Checkpoint write blocked the event loop"
+            write(totals)
+
+        with patch.object(checkpoint, "_write", side_effect=slow_write) as writes:
+            try:
+                clock.monotonic.return_value = 1
+                await inject_message(hub, power, '{"value": 1800}')
+                await finalize_injection(hub, disconnect=False)
+                await asyncio.wait_for(writing.wait(), 5)
+                for second in range(2, 12):
+                    clock.monotonic.return_value = second
+                    await inject_message(hub, power, '{"value": 1800}')
+                disconnect = asyncio.create_task(hub.disconnect())
+                await asyncio.wait_for(checkpoint._stopping.wait(), 5)
+            finally:
+                release.set()
+            await disconnect
+        assert writes.call_count == 2
+        assert json.loads(path.read_text())["totals"]["123/system_0_system_dc_battery_charge_energy"] == pytest.approx(
+            0.005
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════
