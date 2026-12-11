@@ -1,5 +1,20 @@
 # Changelog
 
+## V2026.12.5 (2026-12-11)
+
+### Changes
+
+- Fix MQTT port environment default for Pylint @tomer-w (#161)
+- Allow overriding the update interval per metric (fast lane) @pos-ei-don (#157)
+- Add documented charger error codes: https://github.com/tomer-w/victron_mqtt/issues/159
+- Add solar charger PV isolation resistance: https://github.com/tomer-w/victron_mqtt/issues/160
+- Bump flush interval from 1 minute to 5 minutes
+
+### Contributors
+
+@pos-ei-don, @tomer-w and @Copilot
+
+
 ## 2026.12.4 (2026-12-11)
 
 ### Changes
