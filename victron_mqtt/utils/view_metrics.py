@@ -83,7 +83,7 @@ class ConnectionDialog(simpledialog.Dialog):
         tk.Label(master, text="Installation/Portal ID:").grid(row=4, sticky=tk.W, padx=5, pady=3)
         tk.Label(master, text="Use SSL:").grid(row=5, sticky=tk.W, padx=5, pady=3)
         host = os.environ.get("VICTRON_MQTT_SERVER", DEFAULT_HOST)
-        port = os.environ.get("VICTRON_MQTT_PORT", DEFAULT_PORT)
+        port = os.environ.get("VICTRON_MQTT_PORT", str(DEFAULT_PORT))
         user = os.environ.get("VICTRON_MQTT_USER", DEFAULT_USER)
         password = os.environ.get("VICTRON_MQTT_PASSWORD", DEFAULT_PASSWORD)
         installation_id = os.environ.get("VICTRON_MQTT_INSTALLATION_ID", DEFAULT_INSTALLATION_ID)
