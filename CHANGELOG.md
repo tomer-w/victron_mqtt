@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026.12.4 (2026-12-11)
+
+### Changes
+
+- Allow overriding the update interval per metric (fast lane) @pos-ei-don (#157)
+- Add documented charger error codes https://github.com/tomer-w/victron_mqtt/issues/159
+- Add solar charger PV isolation resistance https://github.com/tomer-w/victron_mqtt/issues/160
+- Bump flush interval from 1 minute to 5 minutes
+
+### Contributors
+
+@tomer-w, @pos-ei-don
+
+
 ## 2026.12.3 (2026-12-07)
 
 ### Changes
