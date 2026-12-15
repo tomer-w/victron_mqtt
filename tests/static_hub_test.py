@@ -5049,7 +5049,8 @@ async def test_pulsemeter_imperial_gallons_presented_in_litres():
     assert aggregate.value == pytest.approx(50.00699)
     assert multiplier.value == pytest.approx(4.54609)
     assert count.value == 11
-    assert aggregate.value == pytest.approx(count.value * multiplier.value)
+    assert isinstance(multiplier.value, float)
+    assert aggregate.value == pytest.approx(11 * multiplier.value)
     aggregate._keepalive(force_invalidate=False, stale_timeout=None, log_debug=lambda *_: None)
     assert aggregate.value == pytest.approx(50.00699)
 
