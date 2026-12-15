@@ -15,7 +15,7 @@ import pytest
 import victron_mqtt._victron_enums as victron_enums
 import victron_mqtt._victron_formulas as formulas
 from victron_mqtt import __all__ as victron_all
-from victron_mqtt._victron_enums import DeviceType, GenericOnOff
+from victron_mqtt._victron_enums import DeviceType, GenericOnOff, VolumeUnit
 from victron_mqtt._victron_topics import topics
 from victron_mqtt.constants import MetricKind, MetricNature, MetricType, ValueType, VictronEnum
 from victron_mqtt.data_classes import ParsedTopic, TopicDescriptor, topic_to_device_type
@@ -819,6 +819,8 @@ def test_enum_strings_are_sentence_case():
     """Ensure all VictronEnum display strings use sentence case."""
     errors = []
     for enum_cls in VictronEnum.__subclasses__():
+        if enum_cls is VolumeUnit:  # Strings are case-sensitive unit symbols.
+            continue
         for member in enum_cls:
             text = member.string
             if not text or text == "-":
@@ -945,7 +947,9 @@ def test_regular_depends_on_reference_valid_metric_templates():
 
         for dep in descriptor.depends_on:
             dep_id = str(dep) if isinstance(dep, str) else dep.short_id
-            normalized_dep = _normalize_dependency_shape(dep_id)
+            # A dependency may name a fixed device instance, such as the system settings at device 0.
+            template_dep_id = re.sub(r"^([a-z0-9]+)_\d+_", r"\1_{device_id}_", dep_id)
+            normalized_dep = _normalize_dependency_shape(template_dep_id)
             if normalized_dep not in valid_templates:
                 errors.append(
                     f"Regular topic '{descriptor.topic}' has depends_on '{dep_id}' which does not match any "
