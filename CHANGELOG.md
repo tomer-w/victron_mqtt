@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.8 (2026-12-15)
+
+### Changes
+
+- Add read-only GX pulse meter support: https://github.com/tomer-w/victron_mqtt/discussions/162
+
+### Contributors
+
+@github-actions[bot], @tomer-w
+
+
 ## 2026.12.7 (2026-12-11)
 
 ### Changes
