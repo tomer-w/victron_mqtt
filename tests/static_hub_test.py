@@ -3486,6 +3486,7 @@ def _make_metric(
     assert descriptor.name is not None
     m._name = descriptor.name
     m._unit_of_measurement = descriptor.unit_of_measurement
+    m._value_scale = None
     m._unique_id = f"device_0_{descriptor.short_id}"
     m._value = None
     m._available = False
@@ -4338,6 +4339,7 @@ class TestWritableFormulaMetricSet:
         wfm._last_notified = 0.0
         wfm._depend_on_me = []
         wfm._update_interval_seconds = 0
+        wfm._value_scale = None
         wfm._func = MagicMock()
         wfm._write_func = write_func
         wfm._depends_on = {}
@@ -4382,6 +4384,7 @@ class TestFormulaMetricNoneReturn:
         fm._last_notified = 0.0
         fm._depend_on_me = []
         fm._update_interval_seconds = 0
+        fm._value_scale = None
         fm._func = formula_none
         fm._depends_on = {}
         fm._required_dependency_short_ids = set()
@@ -4997,9 +5000,9 @@ async def test_pulsemeter_reported_fixture():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("code", "unit"), [(0, "m³"), (1, "L"), (2, "imp gal"), (3, "gal")])
+@pytest.mark.parametrize(("code", "unit"), [(0, "m³"), (1, "L"), (3, "gal")])
 async def test_pulsemeter_volume_units(code: int, unit: str):
-    """Every GX volume unit is presented without converting the raw values."""
+    """The GX volume unit is presented without converting the raw values."""
     hub: Hub = await create_mocked_hub()
     await inject_message(hub, "N/123/settings/0/Settings/System/VolumeUnit", f'{{"value": {code}}}')
     await _inject_pulsemeter(hub, aggregate="12.5", multiplier="0.001")
@@ -5014,6 +5017,41 @@ async def test_pulsemeter_volume_units(code: int, unit: str):
     assert aggregate.unit_of_measurement == unit
     assert multiplier.value == 0.001
     assert multiplier.unit_of_measurement == f"{unit}/pulse"
+
+    await hub_disconnect(hub)
+
+
+@pytest.mark.asyncio
+async def test_pulsemeter_imperial_gallons_presented_in_litres():
+    """Imperial gallon readings are converted to litres, including later updates and republishes."""
+    hub: Hub = await create_mocked_hub()
+    await inject_message(hub, "N/123/settings/0/Settings/System/VolumeUnit", '{"value": 2}')
+    await _inject_pulsemeter(hub, aggregate="10.0", count="10", multiplier="1.0")
+    await finalize_injection(hub, disconnect=False)
+
+    device = hub.devices["pulsemeter_1"]
+    aggregate = device.get_metric("pulsemeter_aggregate")
+    count = device.get_metric("pulsemeter_count")
+    multiplier = device.get_metric("pulsemeter_multiplier")
+    assert aggregate is not None
+    assert count is not None
+    assert multiplier is not None
+    assert aggregate.unit_of_measurement == "L"
+    assert multiplier.unit_of_measurement == "L/pulse"
+    assert aggregate.value == pytest.approx(45.4609)
+    assert multiplier.value == pytest.approx(4.54609)
+    assert count.value == 10
+    assert count.unit_of_measurement == "pulses"
+
+    # Live updates are converted once; a full republish of the same raw values does not convert again.
+    await _inject_pulsemeter(hub, aggregate="11.0", count="11", multiplier="1.0")
+    await finalize_injection(hub, disconnect=False)
+    assert aggregate.value == pytest.approx(50.00699)
+    assert multiplier.value == pytest.approx(4.54609)
+    assert count.value == 11
+    assert aggregate.value == pytest.approx(count.value * multiplier.value)
+    aggregate._keepalive(force_invalidate=False, stale_timeout=None, log_debug=lambda *_: None)
+    assert aggregate.value == pytest.approx(50.00699)
 
     await hub_disconnect(hub)
 
@@ -5083,8 +5121,8 @@ async def test_pulsemeter_two_instances():
         count = device.get_metric("pulsemeter_count")
         assert aggregate is not None
         assert count is not None
-        assert aggregate.value == float(value)
-        assert aggregate.unit_of_measurement == "imp gal"
+        assert aggregate.value == pytest.approx(value * 4.54609)
+        assert aggregate.unit_of_measurement == "L"
         assert count.value == value
         assert aggregate.unique_id == f"pulsemeter_{device_id}_pulsemeter_aggregate"
 
