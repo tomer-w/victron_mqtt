@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.9 (2026-12-16)
+
+### Changes
+
+- Present imperial-gallon pulse meter volumes in litres: https://github.com/tomer-w/victron_mqtt/discussions/162
+
+### Contributors
+
+@github-actions[bot], @tomer-w
+
+
 ## 2026.12.8 (2026-12-15)
 
 ### Changes
