@@ -270,7 +270,10 @@ if isinstance(metric.value, GpsLocation):
     print(f"Alt: {metric.value.altitude}")
     print(f"Course: {metric.value.course}")
     print(f"Speed: {metric.value.speed}")
+    print(f"UTC milliseconds since midnight: {metric.value.utc_time}")
 ```
+
+`utc_time` is the receiver's raw `/UtcTime` value, or `None` if unavailable. It resets to `0` at UTC midnight and contains no date. A change updates the tracker even when the coordinates stay the same.
 
 The GPS formula returns `None` when the GPS has no fix (`Fix=0`), so consumers can handle the "no position" state gracefully.
 
