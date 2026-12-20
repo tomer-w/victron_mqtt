@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.10 (2026-12-20)
+
+### Changes
+
+- Expose Victron's raw UTC time on GPS tracker locations @tomer-w (#163)
+
+### Contributors
+
+@tomer-w and @Copilot
+
+
 ## 2026.12.9 (2026-12-16)
 
 ### Changes
