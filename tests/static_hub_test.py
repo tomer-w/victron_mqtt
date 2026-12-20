@@ -1547,6 +1547,36 @@ async def test_gps_location_formula():
 
 
 @pytest.mark.asyncio
+async def test_gps_location_utc_time():
+    """Receiver time alone updates a stationary tracker, including at midnight."""
+    hub = await create_mocked_hub()
+    await inject_message(hub, "N/123/gps/5/Position/Latitude", '{"value": 51.5074}')
+    await inject_message(hub, "N/123/gps/5/Position/Longitude", '{"value": -0.1278}')
+    await inject_message(hub, "N/123/gps/5/Fix", '{"value": 1}')
+    await finalize_injection(hub, disconnect=False)
+
+    device = hub.devices["gps_5"]
+    tracker = device.get_metric("gps_location")
+    assert tracker is not None
+    assert tracker.value == GpsLocation(51.5074, -0.1278)
+
+    await inject_message(hub, "N/123/gps/5/UtcTime", '{"value": 86399999}')
+    await finalize_injection(hub, disconnect=False)
+    assert tracker.value == GpsLocation(51.5074, -0.1278, utc_time=86_399_999)
+    assert "gps_utc_time" not in {metric.short_id for metric in device.metrics}
+
+    on_update = MagicMock()
+    tracker.on_update = on_update
+    await inject_message(hub, "N/123/gps/5/UtcTime", '{"value": 0}')
+    await sleep_short()
+    on_update.assert_called_once_with(tracker, GpsLocation(51.5074, -0.1278, utc_time=0))
+
+    await inject_message(hub, "N/123/gps/5/UtcTime", '{"value": null}')
+    assert tracker.value == GpsLocation(51.5074, -0.1278)
+    await hub_disconnect(hub)
+
+
+@pytest.mark.asyncio
 async def test_gps_location_formula_with_null_course():
     """Test that gps_location still resolves when Course is null."""
     hub: Hub = await create_mocked_hub()
