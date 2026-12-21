@@ -6,6 +6,8 @@ on:
 permissions:
   contents: read
 
+concurrency: update-ha-core
+
 jobs:
   update-ha-core:
     runs-on: ubuntu-latest
@@ -47,13 +49,26 @@ jobs:
 
       - name: Check if update is needed
         id: check
+        env:
+          CURRENT_VERSION: ${{ steps.current_version.outputs.version }}
+          NEW_VERSION: ${{ steps.new_version.outputs.version }}
+          GH_TOKEN: ${{ secrets.HA_CORE_PAT }}
         run: |
-          if [ "${{ steps.current_version.outputs.version }}" = "${{ steps.new_version.outputs.version }}" ]; then
+          if [ "$CURRENT_VERSION" = "$NEW_VERSION" ]; then
+            echo "Version $NEW_VERSION already in HA core, skipping."
             echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Version ${{ steps.new_version.outputs.version }} already in HA core, skipping."
+            exit 0
+          fi
+
+          existing_pr=$(gh api --method GET repos/home-assistant/core/pulls \
+            -f state=open -f base=dev -f "head=tomer-w:victron-gx/bump-$NEW_VERSION" \
+            --jq '.[0].html_url // empty')
+          if [ -n "$existing_pr" ]; then
+            echo "Leaving existing bump PR untouched: $existing_pr"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
           else
+            echo "Updating from $CURRENT_VERSION to $NEW_VERSION"
             echo "skip=false" >> "$GITHUB_OUTPUT"
-            echo "Updating from ${{ steps.current_version.outputs.version }} to ${{ steps.new_version.outputs.version }}"
           fi
 
       - name: Update manifest.json
@@ -75,6 +90,16 @@ jobs:
             --topics victron_mqtt/victron_mqtt.json \
             --strings core/homeassistant/components/victron_gx/strings.json
 
+      - name: Prepare pull request body from Core's template
+        if: steps.check.outputs.skip != 'true'
+        working-directory: core
+        env:
+          CURRENT_VERSION: ${{ steps.current_version.outputs.version }}
+          NEW_VERSION: ${{ steps.new_version.outputs.version }}
+        run: |
+          python ../victron_mqtt/.github/scripts/render_core_pr_body.py \
+            "$CURRENT_VERSION" "$NEW_VERSION" "$RUNNER_TEMP/core-pr-body.md"
+
       - name: Create Pull Request
         if: steps.check.outputs.skip != 'true'
         uses: peter-evans/create-pull-request@v8
@@ -88,66 +113,4 @@ jobs:
           draft: true
           title: "Bump victron-mqtt to ${{ steps.new_version.outputs.version }}"
           commit-message: "Bump victron-mqtt to ${{ steps.new_version.outputs.version }}"
-          body: |
-            ## Proposed change
-
-            Bump `victron-mqtt` library from `${{ steps.current_version.outputs.version }}` to `${{ steps.new_version.outputs.version }}` for the `victron_gx` integration.
-
-            Changes include:
-            - Update `victron-mqtt` dependency version in `manifest.json` and requirements files
-            - Update entity translations (`strings.json`) from latest topic definitions
-
-            Changelog: https://github.com/tomer-w/victron_mqtt/compare/v${{ steps.current_version.outputs.version }}...v${{ steps.new_version.outputs.version }}
-
-            ## Type of change
-
-            - [x] Dependency upgrade
-            - [ ] Bugfix (non-breaking change which fixes an issue)
-            - [ ] New integration (thank you!)
-            - [ ] New feature (which adds functionality to an existing integration)
-            - [ ] Deprecation (breaking change to happen in the future)
-            - [ ] Breaking change (fix/feature causing existing functionality to break)
-            - [ ] Code quality improvements to existing code or addition of tests
-
-            ## Additional information
-
-            - This PR fixes or closes issue: fixes #
-            - This PR is related to issue:
-            - Link to documentation pull request:
-            - Link to developer documentation pull request:
-            - Link to frontend pull request:
-
-            ## Checklist
-
-            - [x] I understand the code I am submitting and can explain how it works.
-            - [x] The code change is tested and works locally.
-            - [x] Local tests pass. **Your PR cannot be merged unless tests pass**
-            - [x] There is no commented out code in this PR.
-            - [x] I have followed the [development checklist][dev-checklist]
-            - [x] I have followed the [perfect PR recommendations][perfect-pr]
-            - [x] The code has been formatted using Ruff (`ruff format homeassistant tests`)
-            - [ ] Tests have been added to verify that the new code works.
-            - [x] Any generated code has been carefully reviewed for correctness and compliance with project standards.
-
-            If user exposed functionality or configuration variables are added/changed:
-
-            - [ ] Documentation added/updated for [www.home-assistant.io][docs-repository]
-
-            If the code communicates with devices, web services, or third-party tools:
-
-            - [x] The [manifest file][manifest-docs] has all fields filled out correctly.
-                  Updated and included derived files by running: `python3 -m script.hassfest`.
-            - [x] New or updated dependencies have been added to `requirements_all.txt`.
-                  Updated by running `python3 -m script.gen_requirements_all`.
-            - [x] For the updated dependencies a diff between library versions and ideally a link to the changelog/release notes is added to the PR description.
-
-            To help with the load of incoming pull requests:
-
-            - [ ] I have reviewed two other [open pull requests][prs] in this repository.
-
-            [prs]: https://github.com/home-assistant/core/pulls?q=is%3Aopen+is%3Apr+-author%3A%40me+-draft%3Atrue+-label%3Awaiting-for-upstream+sort%3Acreated-desc+review%3Anone+-status%3Afailure
-            [dev-checklist]: https://developers.home-assistant.io/docs/development_checklist/
-            [manifest-docs]: https://developers.home-assistant.io/docs/creating_integration_manifest/
-            [quality-scale]: https://developers.home-assistant.io/docs/integration_quality_scale_index/
-            [docs-repository]: https://github.com/home-assistant/home-assistant.io
-            [perfect-pr]: https://developers.home-assistant.io/docs/review-process/#creating-the-perfect-pr
+          body-path: ${{ runner.temp }}/core-pr-body.md
