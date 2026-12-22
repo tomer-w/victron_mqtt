@@ -176,6 +176,16 @@ once a version below v3.50 is detected. Older firmware whose version cannot be
 detected may therefore have constant metrics marked unavailable if it cannot
 refresh those values.
 
+**ESS source:** When Venus OS reports `SystemType` as `AC System`, the hub skips
+GX BatteryLife state, Hub4 mode, derived ESS mode and GX SoC limits. If the
+system type arrives late, those metrics become unavailable, their values are
+cleared and writes raise `ValueError`. Use each Multi RS device's `multi_ess_mode`
+and `multi_ess_min_soc_limit` instead. GX charge schedules remain supported.
+The hub keeps the last explicit selection across reconnects. Missing, null or
+unrecognized `SystemType` messages do not change it. An explicit `ESS` or
+`Hub-1` through `Hub-4` selection allows fresh GX readings again, without
+restoring cached values from earlier snapshots.
+
 ### Writable Metrics
 
 Switches, numbers, selects, time, and text metrics can be written back to the device:
