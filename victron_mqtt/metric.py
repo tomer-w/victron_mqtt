@@ -37,17 +37,6 @@ CallbackOnUpdate = Callable[["Metric", MetricValue], None]
 
 LITRES_PER_IMPERIAL_GALLON = 4.54609
 
-# Scheduled charging also uses BatteryLife paths, but supports Multi RS directly.
-GX_ESS_METRICS = {
-    "system_ess_mode",
-    "system_ess_batterylife_state_full",
-    "system_ess_batterylife_state_sensor",
-    "system_ess_batterylife_state",
-    "system_ess_min_soc_limit",
-    "system_ess_batterylife_soc_limit",
-    "system_control_active_soc_limit",
-}
-
 
 class Metric:
     """Representation of a Victron Venus sensor."""
@@ -351,10 +340,6 @@ class Metric:
             return
         log_debug("Metric is active and up-to-date: %s", self.unique_id)
 
-    @property
-    def _gx_ess_blocked(self) -> bool:
-        return self._short_id in GX_ESS_METRICS and self._device._ac_system
-
     def _handle_message(
         self,
         value: MetricValue,
@@ -366,11 +351,6 @@ class Metric:
         """Handle a message."""
         now = time.monotonic()
         was_available = self._available
-        if self._gx_ess_blocked:
-            # Clear previously discovered readings, including cached formula results.
-            value = None
-            available = False
-            update_last_seen = False
         if update_last_seen:
             # New readings are raw; re-sends reuse the already converted stored value.
             value = self._scale_value(value)

@@ -4357,6 +4357,7 @@ class TestWritableFormulaMetricSet:
             return None
 
         wfm = WritableFormulaMetric.__new__(WritableFormulaMetric)
+        wfm._device = _make_device()
         wfm._descriptor = desc
         wfm._short_id = desc.short_id
         wfm._unique_id = "dev_test_metric"
@@ -4402,6 +4403,7 @@ class TestFormulaMetricNoneReturn:
             return None
 
         fm = FormulaMetric.__new__(FormulaMetric)
+        fm._device = _make_device()
         fm._descriptor = desc
         fm._short_id = desc.short_id
         fm._unique_id = "dev_test_metric"

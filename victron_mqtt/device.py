@@ -23,7 +23,7 @@ from ._victron_enums import SwitchableOutputType
 from .constants import MetricKind, OperationMode, RangeType, VictronEnum
 from .data_classes import MetricValue, ParsedTopic, TopicDescriptor
 from .formula_metric import FormulaMetric
-from .metric import GX_ESS_METRICS, Metric
+from .metric import Metric
 from .writable_formula_metric import WritableFormulaMetric
 from .writable_metric import WritableMetric
 
@@ -62,7 +62,7 @@ class Device:
         self._descriptor = descriptor
         self._unique_id = unique_id
         self._metrics: dict[str, Metric] = {}
-        self._ac_system = False
+        self._system_type: str | None = None
         self._device_type = parsed_topic.device_type
         self._device_id = parsed_topic.device_id
         self._installation_id = parsed_topic.installation_id
@@ -128,18 +128,24 @@ class Device:
         elif short_id == "custom_name":
             self._custom_name = value
         elif short_id == "system_type":
-            # systemcalc's HubTypeSelect reports "AC System" only if no primary
-            # VE.Bus service was selected. An acsystem service alone is ambiguous.
-            if value == "AC System" and not self._ac_system:
-                self._ac_system = True
-                for metric_id in GX_ESS_METRICS:
-                    metric = self._metrics.get(metric_id)
-                    if metric is not None and not metric._descriptor.is_formula:
-                        metric._handle_message(None, _LOGGER.debug)
-            elif value in ("ESS", "Hub-4"):
-                self._ac_system = False
+            self._set_system_type(value)
         else:
             _LOGGER.warning("Unhandled device property %s for %s", short_id, self.unique_id)
+
+    def _set_system_type(self, value: str) -> None:
+        # Venus systemcalc's HubTypeSelect gives the primary VE.Bus service
+        # precedence over acsystem. Only explicit selections change the source.
+        if value == self._system_type or value not in ("AC System", "ESS", "Hub-1", "Hub-2", "Hub-3", "Hub-4"):
+            return
+        self._system_type = value
+        for metric in self._metrics.values():
+            if not metric._descriptor.is_formula and self._inactive_reason(metric._descriptor):
+                metric._handle_message(None, _LOGGER.debug, update_last_seen=False, available=False)
+
+    def _inactive_reason(self, descriptor: TopicDescriptor) -> str | None:
+        if descriptor.vebus_only and self._system_type == "AC System":
+            return "VE.Bus settings are inactive on an AC System"
+        return None
 
     def handle_message(
         self,
@@ -183,9 +189,11 @@ class Device:
             return None
 
         metric = self._metrics.get(parsed_topic.short_id)
-        if metric:
+        if metric and not self._inactive_reason(topic_desc):
             metric._handle_message(value, log_debug)
             return None
+        # Defer inactive readings until the snapshot boundary: the source may
+        # change later in this same publish, including after a reconnect.
         return MetricPlaceholder(self, parsed_topic, topic_desc, payload, value)
 
     @staticmethod
@@ -213,12 +221,20 @@ class Device:
         """Check if two topics are the same, considering adjustable suffixes."""
         return topic.rsplit("/", 1)[0] == adjustable_topic.rsplit("/", 1)[0]
 
-    def _create_metric_from_placeholder(
+    def _resolve_metric_placeholder(
         self, metric_placeholder: MetricPlaceholder, fallback_placeholders: list[FallbackPlaceholder], hub: Hub
-    ) -> Metric:
-        _LOGGER.info("Creating new metric on device: %s", metric_placeholder)
-
+    ) -> Metric | None:
+        """Apply a deferred reading, returning a metric only for new discoveries."""
         new_topic_desc = metric_placeholder.topic_descriptor
+        if self._inactive_reason(new_topic_desc):
+            return None
+        existing = self._metrics.get(metric_placeholder.parsed_topic.short_id)
+        if existing is not None:
+            # A newer live message after the source change takes precedence.
+            if not existing.available:
+                existing._handle_message(metric_placeholder.value, _LOGGER.debug)
+            return None
+        _LOGGER.info("Creating new metric on device: %s", metric_placeholder)
 
         if new_topic_desc.is_adjustable_suffix:
             # If the topic is adjustable, we need to decide if it should be writable or not.

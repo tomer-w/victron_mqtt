@@ -3,11 +3,16 @@ BatteryLife/State when Hub4Mode reports external control."""
 
 import json
 from collections.abc import AsyncIterator
+from unittest.mock import patch
 
 import pytest
 import pytest_asyncio
+from paho.mqtt.client import ConnectFlags, DisconnectFlags
+from paho.mqtt.packettypes import PacketTypes
+from paho.mqtt.reasoncodes import ReasonCode
 
 from victron_mqtt._victron_enums import ESSMode, ESSModeHub4, ESSState, ESSUserMode, State
+from victron_mqtt.constants import OperationMode
 from victron_mqtt.hub import Hub
 from victron_mqtt.metric import Metric
 from victron_mqtt.testing import create_mocked_hub, finalize_injection, hub_disconnect, inject_message
@@ -126,27 +131,79 @@ async def test_late_ac_system_clears_existing_gx_metrics_and_blocks_writes(hub: 
     await _inject(hub, (SYSTEM_TYPE, "AC System"))
     assert updates
     assert all(value is None for value in updates)
-    await _inject(hub, (SYSTEM_TYPE, None), *GX_SETTINGS, (HUB4, 3))
+    await _inject(hub, (SYSTEM_TYPE, None), (SYSTEM_TYPE, "unknown"), *GX_SETTINGS, (HUB4, 3))
     hub._keepalive_metrics()
     assert all(not m.available and m.value is None for m in metrics.values())
-    writes = _capture_writes(hub)
-    for short_id, value in (
-        ("system_ess_mode", ESSModeHub4.EXTERNAL_CONTROL),
-        ("system_ess_min_soc_limit", 40),
-        ("system_ess_batterylife_state", ESSUserMode.EXTERNAL_CONTROL),
-        ("system_ess_batterylife_state", ESSUserMode.KEEP_BATTERIES_CHARGED),
-        ("system_ess_batterylife_state_full", ESSState.KEEP_BATTERIES_CHARGED),
-    ):
-        metric = system._metrics[short_id]
-        assert isinstance(metric, WritableMetric)
-        with pytest.raises(ValueError, match="AC System"):
-            metric.set(value)
-    assert not writes
+    with patch.object(hub, "_publish") as publish:
+        for short_id, value in (
+            ("system_ess_mode", ESSModeHub4.EXTERNAL_CONTROL),
+            ("system_ess_min_soc_limit", 40),
+            ("system_ess_batterylife_state", ESSUserMode.EXTERNAL_CONTROL),
+            ("system_ess_batterylife_state", ESSUserMode.KEEP_BATTERIES_CHARGED),
+            ("system_ess_batterylife_state_full", ESSState.KEEP_BATTERIES_CHARGED),
+        ):
+            metric = system._metrics[short_id]
+            assert isinstance(metric, WritableMetric)
+            with pytest.raises(ValueError, match="AC System"):
+                metric.set(value)
+        publish.assert_not_called()
 
-    await _inject(hub, (SYSTEM_TYPE, "ESS"), (HUB4, 1), (BATTERYLIFE, 10))
+    await _inject(hub, (HUB4, 3), (BATTERYLIFE, 10), (SYSTEM_TYPE, "ESS"), (HUB4, 1))
     assert _ess_mode(hub) is mode
     assert mode.available
     assert mode.value is ESSUserMode.OPTIMIZED_NO_BATTERY_LIFE
+    assert not metrics["system_ess_min_soc_limit"].available
+    writes = _capture_writes(hub)
+    mode.set(ESSUserMode.KEEP_BATTERIES_CHARGED)
+    assert writes == [("W/123/settings/0/Settings/CGwacs/BatteryLife/State", '{"value": 9}')]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("selection", ["ESS", "Hub-1", "Hub-2", "Hub-3", "Hub-4"])
+async def test_vebus_selection_allows_fresh_discovery_after_ac_system(hub: Hub, selection: str) -> None:
+    await _inject(hub, (SYSTEM_TYPE, "AC System"), *GX_SETTINGS)
+    await _inject(hub, (HUB4, 3), (SYSTEM_TYPE, selection))
+    assert _ess_mode(hub).value is ESSUserMode.EXTERNAL_CONTROL
+    assert hub.devices["system_0"].get_metric("system_ess_batterylife_state_sensor") is None
+    await _inject(hub, (BATTERYLIFE, 10), (HUB4, 2))
+    assert _ess_mode(hub).value is ESSUserMode.OPTIMIZED_NO_BATTERY_LIFE
+
+
+@pytest.mark.asyncio
+async def test_reconnect_keeps_source_but_discards_partial_snapshot(hub: Hub) -> None:
+    await _inject(hub, *GX_SETTINGS)
+    mode = _ess_mode(hub)
+    await _inject(hub, (SYSTEM_TYPE, "AC System"))
+    await inject_message(hub, BATTERYLIFE, '{"value": 9}')
+    hub._on_disconnect(hub._client, None, DisconnectFlags(False), ReasonCode(PacketTypes.DISCONNECT, identifier=128))
+    hub._on_connect_internal(hub._client, None, ConnectFlags(False), ReasonCode(PacketTypes.CONNACK))
+    await inject_message(hub, HUB4, '{"value": 3}')
+    await inject_message(hub, SYSTEM_TYPE, '{"value": null}')
+    assert not mode.available
+    assert mode.value is None
+    await _inject(hub, (HUB4, 1), (SYSTEM_TYPE, "ESS"))
+    assert mode.value is None
+    await _inject(hub, (BATTERYLIFE, 10))
+    assert mode.value is ESSUserMode.OPTIMIZED_NO_BATTERY_LIFE
+
+
+@pytest.mark.asyncio
+async def test_read_only_source_change_clears_cached_gx_values() -> None:
+    hub = await create_mocked_hub(operation_mode=OperationMode.READ_ONLY)
+    try:
+        await _inject(hub, *GX_SETTINGS)
+        mode = _ess_mode(hub)
+        assert not isinstance(mode, WritableMetric)
+        await _inject(hub, (SYSTEM_TYPE, "AC System"), (MULTI_MODE, 1))
+        assert not mode.available
+        assert mode.value is None
+        await _inject(hub, (SYSTEM_TYPE, "Hub-1"))
+        assert not mode.available
+        assert mode.value is None
+        await _inject(hub, (HUB4, 3))
+        assert mode.value is ESSUserMode.EXTERNAL_CONTROL
+    finally:
+        await hub_disconnect(hub)
 
 
 @pytest.mark.asyncio

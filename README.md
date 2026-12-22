@@ -181,7 +181,10 @@ GX BatteryLife state, Hub4 mode, derived ESS mode and GX SoC limits. If the
 system type arrives late, those metrics become unavailable, their values are
 cleared and writes raise `ValueError`. Use each Multi RS device's `multi_ess_mode`
 and `multi_ess_min_soc_limit` instead. GX charge schedules remain supported.
-Missing or null `SystemType` messages do not change the selected source.
+The hub keeps the last explicit selection across reconnects. Missing, null or
+unrecognized `SystemType` messages do not change it. An explicit `ESS` or
+`Hub-1` through `Hub-4` selection allows fresh GX readings again, without
+restoring cached values from earlier snapshots.
 
 ### Writable Metrics
 
