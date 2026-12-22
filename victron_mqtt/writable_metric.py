@@ -220,13 +220,16 @@ class WritableMetric(Metric):
         ------
         ValueError
             If a numeric value is outside the metric's min/max range, or if a
-            dropdown value is not one of the available labels.
+            dropdown value is not one of the available labels, or if the GX
+            ESS setting is inactive on an AC System.
         NotConnectedError
             If MQTT is disconnected when submitting the write.
         PublishError
             If the MQTT client rejects the write for another reason.
         """
         assert self._write_topic is not None
+        if self._gx_ess_blocked:
+            raise ValueError(f"Cannot write {self.short_id}: GX ESS settings are inactive on an AC System")
         if isinstance(value, float | int) and not isinstance(value, bool):
             if self._min_value is not None and value < self._min_value:
                 raise ValueError(f"Value {value} is below the minimum {self._min_value} for {self.unique_id}")

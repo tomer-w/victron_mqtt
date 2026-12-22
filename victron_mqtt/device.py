@@ -23,7 +23,7 @@ from ._victron_enums import SwitchableOutputType
 from .constants import MetricKind, OperationMode, RangeType, VictronEnum
 from .data_classes import MetricValue, ParsedTopic, TopicDescriptor
 from .formula_metric import FormulaMetric
-from .metric import Metric
+from .metric import GX_ESS_METRICS, Metric
 from .writable_formula_metric import WritableFormulaMetric
 from .writable_metric import WritableMetric
 
@@ -62,6 +62,7 @@ class Device:
         self._descriptor = descriptor
         self._unique_id = unique_id
         self._metrics: dict[str, Metric] = {}
+        self._ac_system = False
         self._device_type = parsed_topic.device_type
         self._device_id = parsed_topic.device_id
         self._installation_id = parsed_topic.installation_id
@@ -126,6 +127,17 @@ class Device:
             self._firmware_version = value
         elif short_id == "custom_name":
             self._custom_name = value
+        elif short_id == "system_type":
+            # systemcalc's HubTypeSelect reports "AC System" only if no primary
+            # VE.Bus service was selected. An acsystem service alone is ambiguous.
+            if value == "AC System" and not self._ac_system:
+                self._ac_system = True
+                for metric_id in GX_ESS_METRICS:
+                    metric = self._metrics.get(metric_id)
+                    if metric is not None and not metric._descriptor.is_formula:
+                        metric._handle_message(None, _LOGGER.debug)
+            elif value in ("ESS", "Hub-4"):
+                self._ac_system = False
         else:
             _LOGGER.warning("Unhandled device property %s for %s", short_id, self.unique_id)
 

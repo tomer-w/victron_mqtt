@@ -101,6 +101,13 @@ topics: list[TopicDescriptor] = [
         sub_device_key="output",
     ),
     TopicDescriptor(
+        topic="N/{installation_id}/system/{device_id}/SystemType",
+        message_type=MetricKind.ATTRIBUTE,
+        short_id="system_type",
+        description="Identifies the primary system selected by Venus OS.",
+        value_type=ValueType.STRING,
+    ),
+    TopicDescriptor(
         topic="N/{installation_id}/vebus/{device_id}/Devices/0/SerialNumber",
         message_type=MetricKind.ATTRIBUTE,
         short_id="serial_number",

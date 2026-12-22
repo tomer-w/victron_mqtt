@@ -37,7 +37,7 @@ from .data_classes import MetricValue, ParsedTopic, TopicDescriptor, topic_to_de
 from .device import Device, FallbackPlaceholder, MetricPlaceholder
 from .formula_metric import FormulaMetric
 from .id_utils import reraise_same_exception
-from .metric import Metric
+from .metric import GX_ESS_METRICS, Metric
 from .writable_metric import WritableMetric
 
 _LOGGER = logging.getLogger(__name__)
@@ -738,6 +738,12 @@ class Hub:
         if len(self._metrics_placeholders) > 0:
             fallback_placeholders_list = list(self._fallback_placeholders.values())
             for metric_placeholder in self._metrics_placeholders.values():
+                # SystemType may arrive after the settings in the same snapshot.
+                if (
+                    metric_placeholder.device._ac_system
+                    and metric_placeholder.topic_descriptor.short_id in GX_ESS_METRICS
+                ):
+                    continue
                 # Check if depedency met, if not, the topic will get ignored
                 if not self._is_regular_dependency_met(metric_placeholder):
                     continue
