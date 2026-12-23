@@ -33,7 +33,8 @@ def test_attribute_topics_have_device_property_support(caplog: pytest.LogCapture
             if descriptor.message_type == MetricKind.ATTRIBUTE:
                 device = Device(unique_id="test_device", parsed_topic=parsed_topic, descriptor=descriptor)
                 caplog.clear()
-                device._set_device_property_from_topic(descriptor, '{"value": 1}')
+                value = next(iter(descriptor.enum)).code if descriptor.enum is not None else 1
+                device._set_device_property_from_topic(descriptor, json.dumps({"value": value}))
                 if "Unhandled device property" in caplog.text:
                     errors.append(
                         f"ATTRIBUTE topic '{descriptor.topic}' uses unsupported short_id '{descriptor.short_id}'"
@@ -274,6 +275,7 @@ def test_enum_message_type():
             if descriptor.enum == GenericOnOff and descriptor.message_type == MetricKind.BINARY_SENSOR:
                 continue
             if descriptor.message_type not in [
+                MetricKind.ATTRIBUTE,
                 MetricKind.SELECT,
                 MetricKind.SENSOR,
                 MetricKind.SWITCH,
@@ -281,7 +283,7 @@ def test_enum_message_type():
                 MetricKind.DYNAMIC,
             ]:
                 errors.append(
-                    f"Topic '{descriptor.topic}' has 'enum' but message_type is {descriptor.message_type} (should be SELECT, SENSOR, SWITCH, BUTTON, or BINARY_SENSOR for GenericOnOff)"
+                    f"Topic '{descriptor.topic}' has 'enum' but message_type is {descriptor.message_type} (should be ATTRIBUTE, SELECT, SENSOR, SWITCH, BUTTON, DYNAMIC, or BINARY_SENSOR for GenericOnOff)"
                 )
     if errors:
         pytest.fail("\n".join(errors))

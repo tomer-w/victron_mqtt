@@ -49,6 +49,7 @@ from ._victron_enums import (
     SolarChargerDeviceOffReason,
     State,
     SwitchableOutputType,
+    SystemType,
     TemperatureStatus,
     TemperatureType,
     VebusACInputType,
@@ -105,7 +106,8 @@ topics: list[TopicDescriptor] = [
         message_type=MetricKind.ATTRIBUTE,
         short_id="system_type",
         description="Identifies the primary system selected by Venus OS.",
-        value_type=ValueType.STRING,
+        value_type=ValueType.ENUM,
+        enum=SystemType,
     ),
     TopicDescriptor(
         topic="N/{installation_id}/vebus/{device_id}/Devices/0/SerialNumber",
