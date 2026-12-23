@@ -690,6 +690,58 @@ async def test_same_message_events_five(mock_time: MagicMock) -> None:
 
 @pytest.mark.asyncio
 @patch("victron_mqtt.metric.time.monotonic")
+async def test_update_interval_override_per_metric(mock_time: MagicMock) -> None:
+    """Test that a per-metric interval override takes effect without changing other metrics."""
+
+    mock_time.return_value = 0.0
+    hub: Hub = await create_mocked_hub(update_frequency_seconds=30)
+
+    mock_time.return_value = 10
+    await inject_message(hub, "N/123/grid/30/Ac/L1/Power", '{"value": 1}', mock_time)
+    await inject_message(hub, "N/123/grid/30/Ac/L2/Power", '{"value": 1}', mock_time)
+    await finalize_injection(hub, False, mock_time)
+
+    device = hub.devices["grid_30"]
+    fast = device.get_metric("grid_power_l1")
+    slow = device.get_metric("grid_power_l2")
+    assert fast is not None
+    assert slow is not None
+    assert fast.update_interval_seconds == 30
+    fast.update_interval_seconds = 1
+    assert fast.update_interval_seconds == 1
+    assert slow.update_interval_seconds == 30, "Other metrics keep the hub-wide interval"
+    fast.on_update = MagicMock()
+    slow.on_update = MagicMock()
+
+    # First notification after registering the callback
+    mock_time.return_value = 11
+    await inject_message(hub, "N/123/grid/30/Ac/L1/Power", '{"value": 2}', mock_time)
+    await inject_message(hub, "N/123/grid/30/Ac/L2/Power", '{"value": 2}', mock_time)
+    fast_calls = fast.on_update.call_count
+    slow_calls = slow.on_update.call_count
+
+    # Within one second: the fast metric is throttled as well
+    mock_time.return_value = 11.5
+    await inject_message(hub, "N/123/grid/30/Ac/L1/Power", '{"value": 3}', mock_time)
+    assert fast.on_update.call_count == fast_calls
+
+    # After one second the fast metric notifies, the slow one still waits for 30 seconds
+    mock_time.return_value = 12.5
+    await inject_message(hub, "N/123/grid/30/Ac/L1/Power", '{"value": 4}', mock_time)
+    await inject_message(hub, "N/123/grid/30/Ac/L2/Power", '{"value": 4}', mock_time)
+    assert fast.on_update.call_count == fast_calls + 1
+    assert slow.on_update.call_count == slow_calls
+
+    for invalid in (-1, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="must be None or a finite number >= 0"):
+            fast.update_interval_seconds = invalid  # type: ignore[assignment]
+    assert fast.update_interval_seconds == 1, "Invalid values leave the override unchanged"
+
+    await hub_disconnect(hub, mock_time)
+
+
+@pytest.mark.asyncio
+@patch("victron_mqtt.metric.time.monotonic")
 async def test_same_message_events_auto(mock_time: MagicMock) -> None:
     """Test per-metric-type update intervals when update_frequency_seconds is "auto"."""
 
@@ -1491,6 +1543,36 @@ async def test_gps_location_formula():
     assert len(update_values) == 2, f"Expected 2 on_update calls, got {len(update_values)}"
     assert update_values[1].longitude == 2.3522
 
+    await hub_disconnect(hub)
+
+
+@pytest.mark.asyncio
+async def test_gps_location_utc_time():
+    """Receiver time alone updates a stationary tracker, including at midnight."""
+    hub = await create_mocked_hub()
+    await inject_message(hub, "N/123/gps/5/Position/Latitude", '{"value": 51.5074}')
+    await inject_message(hub, "N/123/gps/5/Position/Longitude", '{"value": -0.1278}')
+    await inject_message(hub, "N/123/gps/5/Fix", '{"value": 1}')
+    await finalize_injection(hub, disconnect=False)
+
+    device = hub.devices["gps_5"]
+    tracker = device.get_metric("gps_location")
+    assert tracker is not None
+    assert tracker.value == GpsLocation(51.5074, -0.1278)
+
+    await inject_message(hub, "N/123/gps/5/UtcTime", '{"value": 86399999}')
+    await finalize_injection(hub, disconnect=False)
+    assert tracker.value == GpsLocation(51.5074, -0.1278, utc_time=86_399_999)
+    assert "gps_utc_time" not in {metric.short_id for metric in device.metrics}
+
+    on_update = MagicMock()
+    tracker.on_update = on_update
+    await inject_message(hub, "N/123/gps/5/UtcTime", '{"value": 0}')
+    await sleep_short()
+    on_update.assert_called_once_with(tracker, GpsLocation(51.5074, -0.1278, utc_time=0))
+
+    await inject_message(hub, "N/123/gps/5/UtcTime", '{"value": null}')
+    assert tracker.value == GpsLocation(51.5074, -0.1278)
     await hub_disconnect(hub)
 
 
@@ -3433,6 +3515,8 @@ def _make_metric(
     m._short_id = descriptor.short_id
     assert descriptor.name is not None
     m._name = descriptor.name
+    m._unit_of_measurement = descriptor.unit_of_measurement
+    m._value_scale = None
     m._unique_id = f"device_0_{descriptor.short_id}"
     m._value = None
     m._available = False
@@ -4273,6 +4357,7 @@ class TestWritableFormulaMetricSet:
             return None
 
         wfm = WritableFormulaMetric.__new__(WritableFormulaMetric)
+        wfm._device = _make_device()
         wfm._descriptor = desc
         wfm._short_id = desc.short_id
         wfm._unique_id = "dev_test_metric"
@@ -4285,6 +4370,7 @@ class TestWritableFormulaMetricSet:
         wfm._last_notified = 0.0
         wfm._depend_on_me = []
         wfm._update_interval_seconds = 0
+        wfm._value_scale = None
         wfm._func = MagicMock()
         wfm._write_func = write_func
         wfm._depends_on = {}
@@ -4317,6 +4403,7 @@ class TestFormulaMetricNoneReturn:
             return None
 
         fm = FormulaMetric.__new__(FormulaMetric)
+        fm._device = _make_device()
         fm._descriptor = desc
         fm._short_id = desc.short_id
         fm._unique_id = "dev_test_metric"
@@ -4329,6 +4416,7 @@ class TestFormulaMetricNoneReturn:
         fm._last_notified = 0.0
         fm._depend_on_me = []
         fm._update_interval_seconds = 0
+        fm._value_scale = None
         fm._func = formula_none
         fm._depends_on = {}
         fm._required_dependency_short_ids = set()
@@ -4894,3 +4982,248 @@ async def test_connect_sets_up_tls():
         await hub.connect()
     context = hub._client.tls_set_context.call_args[0][0]
     assert context.verify_mode == ssl.CERT_NONE
+
+
+async def _inject_pulsemeter(
+    hub: Hub, device_id: int = 1, aggregate: str = "283.0", count: str = "283", multiplier: str = "1.0"
+) -> None:
+    iid = hub.installation_id
+    await inject_message(hub, f"N/{iid}/pulsemeter/{device_id}/Aggregate", f'{{"value": {aggregate}}}')
+    await inject_message(hub, f"N/{iid}/pulsemeter/{device_id}/Count", f'{{"value": {count}}}')
+    await inject_message(hub, f"N/{iid}/pulsemeter/{device_id}/Settings/Multiplier", f'{{"value": {multiplier}}}')
+    await inject_message(hub, f"N/{iid}/pulsemeter/{device_id}/ProductId", '{"value": 41317}')
+
+
+@pytest.mark.asyncio
+async def test_pulsemeter_reported_fixture():
+    """The pulse meter from discussion #162 exposes raw read-only values with the GX volume unit."""
+    hub: Hub = await create_mocked_hub()
+    await inject_message(hub, "N/123/settings/0/Settings/System/VolumeUnit", '{"value": 1}')
+    await _inject_pulsemeter(hub)
+    await finalize_injection(hub, disconnect=False)
+
+    device = hub.devices["pulsemeter_1"]
+    assert device.device_type == DeviceType.PULSEMETER
+    aggregate = device.get_metric("pulsemeter_aggregate")
+    count = device.get_metric("pulsemeter_count")
+    multiplier = device.get_metric("pulsemeter_multiplier")
+    assert aggregate is not None
+    assert count is not None
+    assert multiplier is not None
+
+    assert aggregate.value == 283.0
+    assert aggregate.unit_of_measurement == "L"
+    assert aggregate.metric_type == MetricType.CUMULATIVE_VOLUME
+    assert aggregate.metric_nature == MetricNature.NO_STATISTICS
+
+    assert count.value == 283
+    assert count.unit_of_measurement == "pulses"
+    assert count.metric_nature == MetricNature.TOTAL_INCREASING
+
+    assert multiplier.value == 1.0
+    assert multiplier.unit_of_measurement == "L/pulse"
+    assert multiplier.metric_type == MetricType.DYNAMIC
+    assert multiplier.metric_nature == MetricNature.NO_STATISTICS
+
+    for metric in (aggregate, count, multiplier):
+        assert not isinstance(metric, WritableMetric)
+
+    await hub_disconnect(hub)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("code", "unit"), [(0, "m³"), (1, "L"), (3, "gal")])
+async def test_pulsemeter_volume_units(code: int, unit: str):
+    """The GX volume unit is presented without converting the raw values."""
+    hub: Hub = await create_mocked_hub()
+    await inject_message(hub, "N/123/settings/0/Settings/System/VolumeUnit", f'{{"value": {code}}}')
+    await _inject_pulsemeter(hub, aggregate="12.5", multiplier="0.001")
+    await finalize_injection(hub, disconnect=False)
+
+    device = hub.devices["pulsemeter_1"]
+    aggregate = device.get_metric("pulsemeter_aggregate")
+    multiplier = device.get_metric("pulsemeter_multiplier")
+    assert aggregate is not None
+    assert multiplier is not None
+    assert aggregate.value == 12.5
+    assert aggregate.unit_of_measurement == unit
+    assert multiplier.value == 0.001
+    assert multiplier.unit_of_measurement == f"{unit}/pulse"
+
+    await hub_disconnect(hub)
+
+
+@pytest.mark.asyncio
+async def test_pulsemeter_imperial_gallons_presented_in_litres():
+    """Imperial gallon readings are converted to litres, including later updates and republishes."""
+    hub: Hub = await create_mocked_hub()
+    await inject_message(hub, "N/123/settings/0/Settings/System/VolumeUnit", '{"value": 2}')
+    await _inject_pulsemeter(hub, aggregate="10.0", count="10", multiplier="1.0")
+    await finalize_injection(hub, disconnect=False)
+
+    device = hub.devices["pulsemeter_1"]
+    aggregate = device.get_metric("pulsemeter_aggregate")
+    count = device.get_metric("pulsemeter_count")
+    multiplier = device.get_metric("pulsemeter_multiplier")
+    assert aggregate is not None
+    assert count is not None
+    assert multiplier is not None
+    assert aggregate.unit_of_measurement == "L"
+    assert multiplier.unit_of_measurement == "L/pulse"
+    assert aggregate.value == pytest.approx(45.4609)
+    assert multiplier.value == pytest.approx(4.54609)
+    assert count.value == 10
+    assert count.unit_of_measurement == "pulses"
+
+    # Live updates are converted once; a full republish of the same raw values does not convert again.
+    await _inject_pulsemeter(hub, aggregate="11.0", count="11", multiplier="1.0")
+    await finalize_injection(hub, disconnect=False)
+    assert aggregate.value == pytest.approx(50.00699)
+    assert multiplier.value == pytest.approx(4.54609)
+    assert count.value == 11
+    assert isinstance(multiplier.value, float)
+    assert aggregate.value == pytest.approx(11 * multiplier.value)
+    aggregate._keepalive(force_invalidate=False, stale_timeout=None, log_debug=lambda *_: None)
+    assert aggregate.value == pytest.approx(50.00699)
+
+    await hub_disconnect(hub)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("volume_unit", [None, "7", "null"])
+async def test_pulsemeter_count_without_valid_volume_unit(volume_unit: str | None):
+    """Count does not depend on VolumeUnit, while volume metrics wait for a valid unit."""
+    hub: Hub = await create_mocked_hub()
+    if volume_unit is not None:
+        await inject_message(hub, "N/123/settings/0/Settings/System/VolumeUnit", f'{{"value": {volume_unit}}}')
+    await _inject_pulsemeter(hub)
+    await finalize_injection(hub, disconnect=False)
+
+    device = hub.devices["pulsemeter_1"]
+    count = device.get_metric("pulsemeter_count")
+    assert count is not None
+    assert count.value == 283
+    assert device.get_metric("pulsemeter_aggregate") is None
+    assert device.get_metric("pulsemeter_multiplier") is None
+
+    await hub_disconnect(hub)
+
+
+@pytest.mark.asyncio
+async def test_pulsemeter_late_volume_unit_then_fixed():
+    """Volume metrics appear once VolumeUnit arrives and keep the unit read at discovery."""
+    hub: Hub = await create_mocked_hub()
+    await _inject_pulsemeter(hub)
+    await finalize_injection(hub, disconnect=False)
+    assert hub.devices["pulsemeter_1"].get_metric("pulsemeter_aggregate") is None
+
+    await inject_message(hub, "N/123/settings/0/Settings/System/VolumeUnit", '{"value": 0}')
+    await _inject_pulsemeter(hub, aggregate="0.283", multiplier="0.001")
+    await finalize_injection(hub, disconnect=False)
+
+    device = hub.devices["pulsemeter_1"]
+    aggregate = device.get_metric("pulsemeter_aggregate")
+    multiplier = device.get_metric("pulsemeter_multiplier")
+    assert aggregate is not None
+    assert multiplier is not None
+    assert aggregate.value == 0.283
+    assert aggregate.unit_of_measurement == "m³"
+    assert multiplier.unit_of_measurement == "m³/pulse"
+
+    # A later unit change is not applied until the integration reloads.
+    await inject_message(hub, "N/123/settings/0/Settings/System/VolumeUnit", '{"value": 3}')
+    await finalize_injection(hub, disconnect=False)
+    assert aggregate.unit_of_measurement == "m³"
+    assert multiplier.unit_of_measurement == "m³/pulse"
+
+    await hub_disconnect(hub)
+
+
+@pytest.mark.asyncio
+async def test_pulsemeter_two_instances():
+    """Two pulse meters create two devices sharing the installation volume unit."""
+    hub: Hub = await create_mocked_hub()
+    await inject_message(hub, "N/123/settings/0/Settings/System/VolumeUnit", '{"value": 2}')
+    await _inject_pulsemeter(hub, device_id=1, aggregate="10.0", count="10")
+    await _inject_pulsemeter(hub, device_id=2, aggregate="20.0", count="20")
+    await finalize_injection(hub, disconnect=False)
+
+    for device_id, value in ((1, 10), (2, 20)):
+        device = hub.devices[f"pulsemeter_{device_id}"]
+        aggregate = device.get_metric("pulsemeter_aggregate")
+        count = device.get_metric("pulsemeter_count")
+        assert aggregate is not None
+        assert count is not None
+        assert aggregate.value == pytest.approx(value * 4.54609)
+        assert aggregate.unit_of_measurement == "L"
+        assert count.value == value
+        assert aggregate.unique_id == f"pulsemeter_{device_id}_pulsemeter_aggregate"
+
+    await hub_disconnect(hub)
+
+
+@pytest.mark.asyncio
+async def test_pulsemeter_separate_installations():
+    """Each hub reads the volume unit of its own installation."""
+    hub_a: Hub = await create_mocked_hub()
+    hub_b: Hub = await create_mocked_hub(installation_id="456")
+    await inject_message(hub_a, "N/123/settings/0/Settings/System/VolumeUnit", '{"value": 1}')
+    await _inject_pulsemeter(hub_a)
+    await inject_message(hub_b, "N/456/settings/0/Settings/System/VolumeUnit", '{"value": 3}')
+    await _inject_pulsemeter(hub_b)
+    await finalize_injection(hub_a, disconnect=False)
+    await finalize_injection(hub_b, disconnect=False)
+
+    aggregate_a = hub_a.devices["pulsemeter_1"].get_metric("pulsemeter_aggregate")
+    aggregate_b = hub_b.devices["pulsemeter_1"].get_metric("pulsemeter_aggregate")
+    assert aggregate_a is not None
+    assert aggregate_b is not None
+    assert aggregate_a.unit_of_measurement == "L"
+    assert aggregate_b.unit_of_measurement == "gal"
+
+    await hub_disconnect(hub_a)
+    await hub_disconnect(hub_b)
+
+
+@pytest.mark.asyncio
+async def test_pulsemeter_null_values_and_counter_reset():
+    """Null readings are not created, and a counter reset is reported as a normal value."""
+    hub: Hub = await create_mocked_hub()
+    await inject_message(hub, "N/123/settings/0/Settings/System/VolumeUnit", '{"value": 1}')
+    await _inject_pulsemeter(hub, aggregate="null", count="null", multiplier="null")
+    await finalize_injection(hub, disconnect=False)
+    assert "pulsemeter_1" not in hub.devices
+
+    await _inject_pulsemeter(hub)
+    await finalize_injection(hub, disconnect=False)
+    count = hub.devices["pulsemeter_1"].get_metric("pulsemeter_count")
+    assert count is not None
+    assert count.value == 283
+
+    await inject_message(hub, "N/123/pulsemeter/1/Count", '{"value": 0}')
+    await sleep_short()
+    assert count.value == 0
+
+    await hub_disconnect(hub)
+
+
+@pytest.mark.asyncio
+async def test_pulsemeter_does_not_change_digital_input_or_tank():
+    """Digital inputs and tank volumes keep their existing behavior."""
+    hub: Hub = await create_mocked_hub()
+    await inject_message(hub, "N/123/settings/0/Settings/System/VolumeUnit", '{"value": 3}')
+    await inject_message(hub, "N/123/digitalinput/3/State", '{"value": 2}')
+    await inject_message(hub, "N/123/tank/4/Remaining", '{"value": 0.5}')
+    await finalize_injection(hub, disconnect=False)
+
+    assert hub.devices["digitalinput_3"].device_type == DeviceType.DIGITAL_INPUT
+    assert hub.devices["digitalinput_3"].get_metric("digitalinput_state") is not None
+    remaining = hub.devices["tank_4"].get_metric("tank_remaining")
+    assert remaining is not None
+    assert remaining.value == 500.0
+    assert remaining.unit_of_measurement == "L"
+    assert remaining.metric_type == MetricType.LIQUID_VOLUME
+    assert remaining.metric_nature == MetricNature.MEASUREMENT
+    assert not any(device.device_type == DeviceType.PULSEMETER for device in hub.devices.values())
+
+    await hub_disconnect(hub)

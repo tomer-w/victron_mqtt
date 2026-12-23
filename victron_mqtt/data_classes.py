@@ -23,6 +23,7 @@ class GpsLocation:
     altitude: float | None = None
     course: float | None = None
     speed: float | None = None
+    utc_time: int | None = None  # Receiver milliseconds since UTC midnight.
 
     def __str__(self) -> str:
         return f"({self.latitude}, {self.longitude})"
@@ -107,6 +108,7 @@ class TopicDescriptor:
         None  # When set, topics with this field create a separate sub-device per unique placeholder value (e.g., "output" creates sub-devices per output ID)
     )
     description: str | None = None
+    vebus_only: bool = False  # Inactive when Venus OS selects AC System instead of VE.Bus.
 
     def __repr__(self) -> str:
         """Return a string representation of the topic."""
@@ -161,6 +163,13 @@ class TopicDescriptor:
                 self.value_type = ValueType.FLOAT
             if self.precision is None:
                 self.precision = 1
+            if self.metric_nature is None:
+                self.metric_nature = MetricNature.MEASUREMENT
+        if self.metric_type == MetricType.RESISTANCE:
+            if self.unit_of_measurement is None:
+                self.unit_of_measurement = "Ω"
+            if self.value_type is None:
+                self.value_type = ValueType.FLOAT
             if self.metric_nature is None:
                 self.metric_nature = MetricNature.MEASUREMENT
         # Energy default
@@ -276,7 +285,7 @@ class TopicDescriptor:
                 self.metric_nature = MetricNature.MEASUREMENT
             if self.min is None:
                 self.min = 0
-            if self.max is None:
+            if self.max is None and self.unit_of_measurement != "ms":
                 self.max = 86400  # 24 hours in seconds
             if self.precision is None:
                 self.precision = 0

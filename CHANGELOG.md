@@ -1,5 +1,94 @@
 # Changelog
 
+## 2026.12.11 (2026-12-23)
+
+### Changes
+
+- Suppress inactive GX BatteryLife settings on Multi RS systems @tomer-w (#164)
+- Decode Venus OS SystemType as an enum (home-assistant/core#199211) (#165)
+
+### Contributors
+
+@tomer-w and @Copilot
+
+
+## 2026.12.10 (2026-12-20)
+
+### Changes
+
+- Expose Victron's raw UTC time on GPS tracker locations @tomer-w (#163)
+
+### Contributors
+
+@tomer-w and @Copilot
+
+
+## 2026.12.9 (2026-12-16)
+
+### Changes
+
+- Present imperial-gallon pulse meter volumes in litres: https://github.com/tomer-w/victron_mqtt/discussions/162
+
+### Contributors
+
+@github-actions[bot], @tomer-w
+
+
+## 2026.12.8 (2026-12-15)
+
+### Changes
+
+- Add read-only GX pulse meter support: https://github.com/tomer-w/victron_mqtt/discussions/162
+
+### Contributors
+
+@github-actions[bot], @tomer-w
+
+
+## 2026.12.7 (2026-12-11)
+
+### Changes
+
+- Fix MQTT port environment default for Pylint @tomer-w (#161)
+- Allow overriding the update interval per metric (fast lane) @pos-ei-don (#157)
+- Add documented charger error codes: https://github.com/tomer-w/victron_mqtt/issues/159
+- Add solar charger PV isolation resistance: https://github.com/tomer-w/victron_mqtt/issues/160
+- Bump flush interval from 1 minute to 5 minutes
+
+### Contributors
+
+@pos-ei-don, @tomer-w and @Copilo
+
+
+## V2026.12.5 (2026-12-11)
+
+### Changes
+
+- Fix MQTT port environment default for Pylint @tomer-w (#161)
+- Allow overriding the update interval per metric (fast lane) @pos-ei-don (#157)
+- Add documented charger error codes: https://github.com/tomer-w/victron_mqtt/issues/159
+- Add solar charger PV isolation resistance: https://github.com/tomer-w/victron_mqtt/issues/160
+- Bump flush interval from 1 minute to 5 minutes
+
+### Contributors
+
+@pos-ei-don, @tomer-w and @Copilot
+
+
+## 2026.12.4 (2026-12-11)
+
+### Changes
+
+- Allow overriding the update interval per metric (fast lane) @pos-ei-don (#157)
+- Add documented charger error codes https://github.com/tomer-w/victron_mqtt/issues/159
+- Add solar charger PV isolation resistance https://github.com/tomer-w/victron_mqtt/issues/160
+- Bump flush interval from 1 minute to 5 minutes
+
+### Contributors
+
+@tomer-w, @pos-ei-don
+
+
 ## 2026.12.3 (2026-12-07)
 
 ### Changes

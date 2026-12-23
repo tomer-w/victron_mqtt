@@ -87,6 +87,8 @@ def topic_dict_with_enum_name(descriptor: TopicDescriptor) -> dict[str, Any]:
         "topic": descriptor.topic,
         **asdict(descriptor),
     }
+    if not descriptor.vebus_only:
+        del topic_data["vebus_only"]
     enum_cls = topic_data.get("enum")
     if isinstance(enum_cls, type) and issubclass(enum_cls, VictronEnum):
         topic_data["enum"] = enum_cls.__name__

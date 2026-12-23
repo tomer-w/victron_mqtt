@@ -6,10 +6,12 @@ Support for Victron Venus sensors. The sensor itself has no logic,
 from __future__ import annotations
 
 import logging
+import math
 import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from ._victron_enums import VolumeUnit
 from .constants import (
     AUTO_UPDATE_INTERVAL_DEFAULT,
     AUTO_UPDATE_INTERVALS,
@@ -32,6 +34,8 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 CallbackOnUpdate = Callable[["Metric", MetricValue], None]
+
+LITRES_PER_IMPERIAL_GALLON = 4.54609
 
 
 class Metric:
@@ -70,6 +74,8 @@ class Metric:
         self._available = False
         self._short_id: str = short_id
         self._name: str = name
+        self._unit_of_measurement: str | None = descriptor.unit_of_measurement
+        self._value_scale: float | None = None
         self._key_values: dict[str, str] = key_values
         self._on_update: CallbackOnUpdate | None = None
         self._depend_on_me: list[FormulaMetric] = []
@@ -111,6 +117,24 @@ class Metric:
         assert self._descriptor.description is not None, f"description must be set for topic: {self._descriptor.topic}"
         name_temp = ParsedTopic.replace_ids(self._descriptor.name, self._key_values)
         self._name = self._replace_ids(name_temp, device_id, all_metrics)
+        # Units referencing another metric are resolved once, at discovery.
+        if self._unit_of_measurement is not None and "{" in self._unit_of_measurement:
+            unit = self._replace_ids(self._unit_of_measurement, device_id, all_metrics)
+            # Volumes the GX shows in imperial gallons are presented in litres instead.
+            imperial_gallon = VolumeUnit.IMPERIAL_GALLON.string
+            if unit.startswith(imperial_gallon):
+                unit = VolumeUnit.LITRE.string + unit.removeprefix(imperial_gallon)
+                self._value_scale = LITRES_PER_IMPERIAL_GALLON
+                self._value = self._scale_value(self._value)
+            self._unit_of_measurement = unit
+
+    def _scale_value(self, value: MetricValue) -> MetricValue:
+        """Convert a raw value to the unit chosen at discovery."""
+        if self._value_scale is None or not isinstance(value, float):
+            return value
+        scaled = value * self._value_scale
+        precision = self._descriptor.precision
+        return scaled if precision is None else round(scaled, precision)
 
     def _replace_ids(self, orig_str: str, device_id: str, all_metrics: dict[str, Metric]) -> str:
         def replace_match(match: re.Match[str]) -> str:
@@ -118,7 +142,8 @@ class Metric:
             key, suffix = moniker.split(":", 1)
             assert key, f"Invalid moniker format: {moniker} in topic: {orig_str}"
             assert suffix, f"Invalid moniker format: {moniker} in topic: {orig_str}"
-            metric = all_metrics.get(f"{device_id}_{suffix}")
+            # The suffix is relative to this device, or the full unique id of a metric on another device.
+            metric = all_metrics.get(f"{device_id}_{suffix}") or all_metrics.get(suffix)
             if metric:
                 result = str(metric.value)
                 self.key_values[key] = result
@@ -206,7 +231,7 @@ class Metric:
     @property
     def unit_of_measurement(self) -> str | None:
         """Returns the unit of measurement of the metric."""
-        return self._descriptor.unit_of_measurement
+        return self._unit_of_measurement
 
     @property
     def metric_type(self) -> MetricType:
@@ -253,6 +278,18 @@ class Metric:
     def update_interval_seconds(self) -> int | None:
         """Effective update interval for this metric, resolved once from the hub setting."""
         return self._update_interval_seconds
+
+    @update_interval_seconds.setter
+    def update_interval_seconds(self, value: int | None) -> None:
+        """Override the update interval for this metric only.
+
+        Lets a consumer give selected metrics a shorter (or longer) interval than the hub-wide
+        setting, e.g. a fast lane for a few power values. None disables throttling, 0 notifies
+        on every received message.
+        """
+        if value is not None and (not math.isfinite(value) or value < 0):
+            raise ValueError("update_interval_seconds must be None or a finite number >= 0")
+        self._update_interval_seconds = value
 
     @property
     def on_update(self) -> CallbackOnUpdate | None:
@@ -315,6 +352,8 @@ class Metric:
         now = time.monotonic()
         was_available = self._available
         if update_last_seen:
+            # New readings are raw; re-sends reuse the already converted stored value.
+            value = self._scale_value(value)
             self._last_seen = now
             self._available = True
         elif available is not None:
