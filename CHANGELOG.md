@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026.12.11 (2026-12-23)
+
+### Changes
+
+- Suppress inactive GX BatteryLife settings on Multi RS systems @tomer-w (#164)
+- Decode Venus OS SystemType as an enum (home-assistant/core#199211) (#165)
+
+### Contributors
+
+@tomer-w and @Copilot
+
+
 ## 2026.12.10 (2026-12-20)
 
 ### Changes
