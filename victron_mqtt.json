@@ -21484,6 +21484,47 @@
       ]
     },
     {
+      "name": "SystemType",
+      "EnumValues": [
+        {
+          "id": "ac_system",
+          "name": "AC system",
+          "value": "AC System",
+          "description": "Venus OS selected an AC system without a primary VE.Bus service."
+        },
+        {
+          "id": "ess",
+          "name": "ESS",
+          "value": "ESS",
+          "description": "The primary VE.Bus service has the ESS assistant."
+        },
+        {
+          "id": "hub_1",
+          "name": "Hub-1",
+          "value": "Hub-1",
+          "description": "Venus OS selected a VE.Bus system with DC-coupled solar charging."
+        },
+        {
+          "id": "hub_2",
+          "name": "Hub-2",
+          "value": "Hub-2",
+          "description": "Venus OS detected solar inverters on the VE.Bus AC output."
+        },
+        {
+          "id": "hub_3",
+          "name": "Hub-3",
+          "value": "Hub-3",
+          "description": "Venus OS detected solar inverters on the grid or generator input."
+        },
+        {
+          "id": "hub_4",
+          "name": "Hub-4",
+          "value": "Hub-4",
+          "description": "The primary VE.Bus service has the legacy Hub-4 assistant."
+        }
+      ]
+    },
+    {
       "name": "TemperatureStatus",
       "EnumValues": [
         {
