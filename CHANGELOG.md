@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026.12.12 (2026-12-31)
+
+### Changes
+
+- Deliver writable metric changes immediately (#168) @tomer-w (#170)
+- Bump release-drafter/release-drafter from 7.11.0 to 8.0.0 (#166)
+
+### 🧰 Maintenance
+
+- Bump release-drafter/release-drafter from 7.11.0 to 8.0.0 @[dependabot[bot]](https://github.com/apps/dependabot) (#166)
+
+### Contributors
+
+@tomer-w, [@dependabot[bot]](https://github.com/apps/dependabot) and @Copilot
+
+
 ## 2026.12.11 (2026-12-23)
 
 ### Changes
