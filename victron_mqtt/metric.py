@@ -84,7 +84,9 @@ class Metric:
         self._last_notified: float = 0
         self._last_seen: float = 0
         frequency = hub._update_frequency_seconds
-        if descriptor.message_type in WRITABLE_METRIC_KINDS or descriptor.metric_type in UNTHROTTLED_METRIC_TYPES:
+        if descriptor.message_type in WRITABLE_METRIC_KINDS:
+            self._update_interval_seconds = 0 if frequency == 0 else None
+        elif descriptor.metric_type in UNTHROTTLED_METRIC_TYPES:
             self._update_interval_seconds = None
         elif isinstance(frequency, str):
             # The only string values Hub accepts are the auto profiles.
@@ -286,10 +288,13 @@ class Metric:
 
         Lets a consumer give selected metrics a shorter (or longer) interval than the hub-wide
         setting, e.g. a fast lane for a few power values. None disables throttling, 0 notifies
-        on every received message.
+        on every received message. Writable metrics reject positive intervals to avoid
+        delaying write confirmations.
         """
         if value is not None and (not math.isfinite(value) or value < 0):
             raise ValueError("update_interval_seconds must be None or a finite number >= 0")
+        if value is not None and value > 0 and self._descriptor.message_type in WRITABLE_METRIC_KINDS:
+            raise ValueError("Throttling writable metrics would delay write confirmations; use None or 0")
         self._update_interval_seconds = value
 
     @property
@@ -392,7 +397,6 @@ class Metric:
         if (
             not force
             and update_interval is not None
-            and self._descriptor.message_type not in WRITABLE_METRIC_KINDS
             and isinstance(value, float | int)
             and not isinstance(value, bool)  # bool is a subclass of int, but we only want real numeric sensor values.
         ):
