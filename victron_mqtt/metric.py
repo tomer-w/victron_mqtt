@@ -16,6 +16,7 @@ from .constants import (
     AUTO_UPDATE_INTERVAL_DEFAULT,
     AUTO_UPDATE_INTERVALS,
     UNTHROTTLED_METRIC_TYPES,
+    WRITABLE_METRIC_KINDS,
     MetricKind,
     MetricNature,
     MetricType,
@@ -83,7 +84,7 @@ class Metric:
         self._last_notified: float = 0
         self._last_seen: float = 0
         frequency = hub._update_frequency_seconds
-        if descriptor.metric_type in UNTHROTTLED_METRIC_TYPES:
+        if descriptor.message_type in WRITABLE_METRIC_KINDS or descriptor.metric_type in UNTHROTTLED_METRIC_TYPES:
             self._update_interval_seconds = None
         elif isinstance(frequency, str):
             # The only string values Hub accepts are the auto profiles.
@@ -391,6 +392,7 @@ class Metric:
         if (
             not force
             and update_interval is not None
+            and self._descriptor.message_type not in WRITABLE_METRIC_KINDS
             and isinstance(value, float | int)
             and not isinstance(value, bool)  # bool is a subclass of int, but we only want real numeric sensor values.
         ):
