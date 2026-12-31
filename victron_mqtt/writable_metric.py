@@ -43,7 +43,7 @@ class WritableMetric(Metric):
         super().__init__(descriptor=descriptor, **kwargs)
         # Writable metrics are never throttled: a write confirmation must
         # reach the callback immediately, not after an update interval.
-        self._update_interval_seconds = None
+        self._update_interval_seconds: int | None = None
 
     @property
     def update_interval_seconds(self) -> None:
