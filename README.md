@@ -87,6 +87,8 @@ hub = victron_mqtt.Hub(
 - `"auto"` — per-metric interval chosen by the library based on the metric type: fast-changing metrics users watch live (power, current, location) update every few seconds, while the rest use a longer interval. See `AUTO_UPDATE_INTERVALS` in `victron_mqtt.constants`.
 - `"auto_unthrottled"` — like `"auto"`, but fast-changing metrics update on every value change with no time limit.
 
+Writable metrics report changes immediately regardless of the hub interval. Set `metric.update_interval_seconds` to `None` for changes only or `0` for every message, including repeats. A positive per-metric interval raises `ValueError` because it would delay write confirmations.
+
 **Energy totals across restarts:** Pass a writable filename to `checkpoint_path`
 to resume calculated cumulative energy (`system_dc_battery_charge_energy`,
 `system_dc_battery_discharge_energy` and `system_dc_pv_energy`)

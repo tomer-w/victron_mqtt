@@ -801,6 +801,71 @@ async def test_same_message_events_auto(mock_time: MagicMock) -> None:
 
 @pytest.mark.asyncio
 @patch("victron_mqtt.metric.time.monotonic")
+async def test_writable_metrics_are_not_throttled_in_auto_mode(mock_time: MagicMock) -> None:
+    """Writable settings should notify each new confirmation even inside the auto interval."""
+    mock_time.return_value = 0.0
+    hub: Hub = await create_mocked_hub(update_frequency_seconds="auto")
+
+    mock_time.return_value = 10
+    await inject_message(
+        hub,
+        "N/123/settings/0/Settings/CGwacs/AcPowerSetPoint",
+        '{"max": 1000000, "min": -1000000, "value": 1860}',
+        mock_time,
+    )
+    await finalize_injection(hub, False, mock_time)
+
+    metric = hub.devices["system_0"].get_metric("system_ac_power_set_point")
+    assert isinstance(metric, WritableMetric)
+    assert metric.update_interval_seconds is None
+    metric.on_update = MagicMock()
+
+    topic = "N/123/settings/0/Settings/CGwacs/AcPowerSetPoint"
+    mock_time.return_value = 11
+    await inject_message(hub, topic, '{"value": 1860}', mock_time)
+    metric.on_update.assert_called_once_with(metric, 1860)
+    mock_time.return_value = 11.2
+    await inject_message(hub, topic, '{"value": 1880}', mock_time)
+    assert metric.on_update.call_count == 2
+    metric.on_update.assert_called_with(metric, 1880)
+
+    await hub_disconnect(hub, mock_time)
+
+
+@pytest.mark.asyncio
+@patch("victron_mqtt.metric.time.monotonic")
+async def test_writable_metric_cannot_be_rethrottled_by_override(mock_time: MagicMock) -> None:
+    """Writable settings stay unthrottled even if an interval override is applied."""
+    mock_time.return_value = 0.0
+    hub: Hub = await create_mocked_hub(update_frequency_seconds=0)
+    topic = "N/123/settings/0/Settings/CGwacs/AcPowerSetPoint"
+    mock_time.return_value = 10
+    await inject_message(hub, topic, '{"max": 1000000, "min": -1000000, "value": 100}', mock_time)
+    await finalize_injection(hub, False, mock_time)
+
+    metric = hub.devices["system_0"].get_metric("system_ac_power_set_point")
+    assert isinstance(metric, WritableMetric)
+    with pytest.raises(ValueError, match="delay write confirmations"):
+        metric.update_interval_seconds = 5
+    assert metric.update_interval_seconds == 0
+    metric.on_update = MagicMock()
+
+    mock_time.return_value = 11
+    await inject_message(hub, topic, '{"value": 200}', mock_time)
+    await inject_message(hub, topic, '{"value": 200}', mock_time)
+    assert metric.on_update.call_count == 2
+    metric.update_interval_seconds = None
+    await inject_message(hub, topic, '{"value": 200}', mock_time)
+    assert metric.on_update.call_count == 2
+    await inject_message(hub, topic, '{"value": 300}', mock_time)
+    assert metric.on_update.call_count == 3
+    metric.on_update.assert_called_with(metric, 300)
+
+    await hub_disconnect(hub, mock_time)
+
+
+@pytest.mark.asyncio
+@patch("victron_mqtt.metric.time.monotonic")
 async def test_same_message_events_auto_unthrottled(mock_time: MagicMock) -> None:
     """Test that "auto_unthrottled" removes the time limit for fast-changing metrics."""
 
