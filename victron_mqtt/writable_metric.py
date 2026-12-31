@@ -41,6 +41,20 @@ class WritableMetric(Metric):
             assert topic.startswith("N")
             self._write_topic = "W" + topic[1:]
         super().__init__(descriptor=descriptor, **kwargs)
+        # Writable metrics are never throttled: a write confirmation must
+        # reach the callback immediately, not after an update interval.
+        self._update_interval_seconds = None
+
+    @property
+    def update_interval_seconds(self) -> None:
+        """Writable metrics do not support an update interval."""
+        return None
+
+    @update_interval_seconds.setter
+    def update_interval_seconds(self, value: int | None) -> None:
+        if value is not None:
+            raise ValueError("Writable metrics do not support an update interval other than None")
+        self._update_interval_seconds = None
 
     def __str__(self) -> str:
         return f"WritableMetric({super().__str__()}, write_topic = {self._write_topic})"

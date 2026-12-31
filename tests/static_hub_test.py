@@ -741,6 +741,40 @@ async def test_update_interval_override_per_metric(mock_time: MagicMock) -> None
 
 
 @pytest.mark.asyncio
+async def test_writable_metric_is_never_throttled() -> None:
+    """Writable metrics notify every change immediately, regardless of the hub interval."""
+    hub: Hub = await create_mocked_hub(update_frequency_seconds="auto")
+    await inject_message(
+        hub, "N/123/settings/0/Settings/CGwacs/AcPowerSetPoint", '{"max": 1000000, "min": -1000000, "value": 100}'
+    )
+    await finalize_injection(hub, False)
+
+    device = next(iter(hub.devices.values()))
+    metric = device.get_metric("system_ac_power_set_point")
+    assert metric is not None
+    assert isinstance(metric, WritableMetric)
+    assert metric.update_interval_seconds is None
+    with pytest.raises(ValueError, match="do not support an update interval"):
+        metric.update_interval_seconds = 5
+    metric.on_update = MagicMock()
+
+    # A write confirmation right after (well within the 5s auto interval for
+    # power metrics) must notify immediately.
+    await inject_message(
+        hub, "N/123/settings/0/Settings/CGwacs/AcPowerSetPoint", '{"max": 1000000, "min": -1000000, "value": 200}'
+    )
+    assert metric.on_update.call_count == 1
+
+    # An unchanged repeat does not notify.
+    await inject_message(
+        hub, "N/123/settings/0/Settings/CGwacs/AcPowerSetPoint", '{"max": 1000000, "min": -1000000, "value": 200}'
+    )
+    assert metric.on_update.call_count == 1
+
+    await hub_disconnect(hub)
+
+
+@pytest.mark.asyncio
 @patch("victron_mqtt.metric.time.monotonic")
 async def test_same_message_events_auto(mock_time: MagicMock) -> None:
     """Test per-metric-type update intervals when update_frequency_seconds is "auto"."""
